@@ -107,8 +107,22 @@ function createDemoSeed() {
   };
 }
 
+const PAGE_FILES = {
+  resumo: "resumo.html",
+  trabalhos: "trabalhos.html",
+  pedidos: "pedidos.html",
+  solicitacoes: "solicitacoes.html",
+  mensagens: "mensagens.html",
+  notificacoes: "notificacoes.html",
+  ficheiros: "ficheiros-stl.html",
+  clientes: "clinicas.html",
+  catalogo: "catalogo.html",
+};
+
+const dedicatedPage = document.body?.dataset?.page || "";
+
 const state = {
-  page: "resumo",
+  page: dedicatedPage || new URLSearchParams(window.location.search).get("page") || "resumo",
   user: JSON.parse(localStorage.getItem("labcd-user") || "{}"),
   data: createDemoSeed(),
   search: "",
@@ -973,7 +987,13 @@ function bindDrawerActions(work) {
 
 function render() {
   const pages = getPages();
-  if (!pages.some((p) => p.id === state.page)) state.page = "resumo";
+  if (!pages.some((p) => p.id === state.page)) {
+    if (dedicatedPage) {
+      window.location.href = PAGE_FILES.resumo;
+      return;
+    }
+    state.page = "resumo";
+  }
   const current = pages.find((p) => p.id === state.page);
   const unreadCount = visibleNotifications().filter((n) => !n.lida).length;
 
@@ -997,7 +1017,8 @@ function render() {
   document.querySelector("#nav").innerHTML = pages
     .map((p) => {
       const badge = p.id === "notificacoes" && unreadCount > 0 ? `<span class="nav-badge">${unreadCount}</span>` : "";
-      return `<button type="button" class="nav-item ${state.page === p.id ? "is-active" : ""}" data-page="${p.id}"><span>${esc(p.label)}</span>${badge}</button>`;
+      const href = PAGE_FILES[p.id] || "portal.html";
+      return `<a class="nav-item ${state.page === p.id ? "is-active" : ""}" href="${href}" data-page="${p.id}"><span>${esc(p.label)}</span>${badge}</a>`;
     })
     .join("");
 
@@ -1035,7 +1056,12 @@ function switchPage(pageId) {
 
 function bindDynamicHandlers() {
   document.querySelectorAll("[data-page]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", (event) => {
+      if (dedicatedPage) {
+        setSidebarOpen(false);
+        return;
+      }
+      event.preventDefault();
       state.page = btn.dataset.page;
       setSidebarOpen(false);
       render();
@@ -1044,7 +1070,12 @@ function bindDynamicHandlers() {
 
   document.querySelectorAll("[data-jump]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      state.page = btn.dataset.jump;
+      const target = btn.dataset.jump;
+      if (dedicatedPage) {
+        window.location.href = PAGE_FILES[target] || "portal.html";
+        return;
+      }
+      state.page = target;
       render();
     });
   });
@@ -1437,7 +1468,7 @@ document.querySelector("#local-role-switch").addEventListener("change", (e) => {
   };
   state.user = profiles[role] || profiles.clinica;
   localStorage.setItem("labcd-user", JSON.stringify(state.user));
-  state.page = "resumo";
+  if (!dedicatedPage) state.page = "resumo";
   render();
 });
 
