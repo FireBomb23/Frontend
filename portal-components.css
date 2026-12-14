@@ -1,0 +1,469 @@
+/* Estilos de componentes do portal (cartões, mensagens, odontograma, drawer e modais) */
+/* Listas em cartões (Pedidos, Solicitações, Clínicas, Materiais) */
+.card-list {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.record-card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.15rem 1.25rem;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.record-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.record-card__title {
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.record-card__meta {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.record-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.tag-btn {
+  min-height: 34px;
+  padding: 0.25rem 0.7rem;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--navy);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.tag-btn:hover {
+  border-color: var(--navy);
+}
+
+/* Fio de mensagens clínicas entre clínica e laboratório */
+.chat-panel {
+  display: grid;
+  gap: 1rem;
+}
+
+.chat-feed {
+  display: grid;
+  gap: 0.75rem;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.chat-bubble {
+  max-width: min(85%, 640px);
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.chat-bubble--mine {
+  justify-self: end;
+  background: var(--navy);
+  border-color: var(--navy);
+  color: var(--text-light);
+}
+
+.chat-bubble__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.3rem;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.chat-bubble--mine .chat-bubble__head {
+  color: var(--gold);
+}
+
+.chat-bubble p {
+  margin: 0;
+}
+
+.chat-composer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.chat-composer input {
+  flex: 1 1 240px;
+  min-height: 44px;
+  padding: 0.55rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--white);
+}
+
+/* Odontograma interativo com numeração dentária FDI */
+.odon-wrap {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.85rem;
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  overflow-x: auto;
+}
+
+.odon-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.odon-row {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: max-content;
+}
+
+.odon-sep {
+  width: 2px;
+  height: 28px;
+  background: var(--line);
+  margin-inline: 0.25rem;
+}
+
+.tooth-btn {
+  width: 34px;
+  height: 38px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  color: var(--navy);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  place-items: center;
+}
+
+.tooth-btn.is-selected {
+  background: var(--gold);
+  border-color: var(--gold-ink);
+  color: var(--navy-deep);
+  font-weight: 700;
+}
+
+@media (min-width: 580px) {
+  .drawer .odon-row {
+    gap: 2px;
+  }
+
+  .drawer .odon-sep {
+    margin-inline: 3px;
+  }
+
+  .drawer .tooth-btn {
+    width: 26px;
+    height: 34px;
+    font-size: 0.72rem;
+  }
+}
+
+/* Painel lateral deslizante (drawer) com detalhe do caso */
+.drawer-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  justify-content: flex-end;
+  background: rgb(17 19 47 / 55%);
+  backdrop-filter: blur(4px);
+}
+
+.drawer-layer[hidden] {
+  display: none;
+}
+
+.drawer {
+  width: min(100%, 560px);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--white);
+  border-left: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+.drawer__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.35rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.drawer__head h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.45rem;
+}
+
+.drawer__head p {
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.drawer__body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.25rem 1.35rem 2rem;
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+}
+
+.drawer-section {
+  display: grid;
+  gap: 0.6rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.drawer-section:last-child {
+  border-bottom: 0;
+}
+
+.drawer-section h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.stage-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.stage-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.stage-list li.is-done {
+  color: var(--navy);
+}
+
+.stage-list li.is-current {
+  color: var(--navy);
+  font-weight: 700;
+}
+
+.note-box {
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.stl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+/* Modais de diálogo (novo pedido, catálogo, etc.) */
+.modal-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(17 19 47 / 62%);
+  backdrop-filter: blur(4px);
+}
+
+.modal-layer[hidden] {
+  display: none;
+}
+
+.modal-dialog {
+  width: min(100%, 720px);
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 1.5rem;
+  border-radius: var(--radius-lg);
+  background: var(--white);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+.modal-dialog--sm {
+  width: min(100%, 480px);
+}
+
+.modal-dialog__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.15rem;
+}
+
+.modal-dialog__head h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.5rem;
+}
+
+.modal-dialog__head p {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.dialog-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.85rem;
+}
+
+.field-group {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.field-group label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.field-group input,
+.field-group select,
+.field-group textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.55rem 0.8rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--navy);
+}
+
+.odon-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.form-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.86rem;
+  min-height: 1.1em;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.empty-state {
+  padding: 2.25rem 1.25rem;
+  text-align: center;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--muted);
+}
+
+.empty-state strong {
+  display: block;
+  color: var(--navy);
+  margin-bottom: 0.35rem;
+}
+
+.portal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  background: rgb(17 19 47 / 55%);
+}
+
+.portal-backdrop[hidden] {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    transform: translateX(-105%);
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      transform 200ms ease,
+      visibility 200ms ease;
+  }
+
+  .sidebar.is-open {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .topbar__menu {
+    display: grid;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

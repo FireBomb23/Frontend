@@ -1,12 +1,59 @@
+/*
+ * O que é: Aplicação principal da Área do Cliente / Portal do laboratório (portal.html e subpáginas).
+ * Para a defesa: Controla a sessão (via token no localStorage ou modo demo local), o estado
+ * global em memória, os pedidos autenticados à API Django (Authorization: Token), a filtragem
+ * por perfil (Clínica, Direção/Admin, Técnico), a renderização dinâmica das 9 vistas
+ * (Resumo, Trabalhos, Pedidos, Solicitações, Mensagens, Notificações, Ficheiros STL,
+ * Clínicas e Catálogo), o odontograma FDI interativo e o painel lateral de detalhe (drawer).
+ */
+
+// Configuração da API e verificação imediata de sessão no localStorage
 const API = (window.LABCD_API_URL || "http://127.0.0.1:8000/api").replace(/\/$/, "");
 const token = localStorage.getItem("labcd-token");
 if (!token) window.location.href = "index.html";
 
+// Quando o token é "demo-local", o portal funciona offline com dados de demonstração
 const isLocalDemo = token === "demo-local";
 
-const UPPER_TEETH = ["18", "17", "16", "15", "14", "13", "12", "11", "21", "22", "23", "24", "25", "26", "27", "28"];
-const LOWER_TEETH = ["48", "47", "46", "45", "44", "43", "42", "41", "31", "32", "33", "34", "35", "36", "37", "38"];
+// Numeração dentária padrão FDI (arcada superior e inferior) para o odontograma
+const UPPER_TEETH = [
+  "18",
+  "17",
+  "16",
+  "15",
+  "14",
+  "13",
+  "12",
+  "11",
+  "21",
+  "22",
+  "23",
+  "24",
+  "25",
+  "26",
+  "27",
+  "28",
+];
+const LOWER_TEETH = [
+  "48",
+  "47",
+  "46",
+  "45",
+  "44",
+  "43",
+  "42",
+  "41",
+  "31",
+  "32",
+  "33",
+  "34",
+  "35",
+  "36",
+  "37",
+  "38",
+];
 
+// Metadados dos estados do fluxo clínico (rótulos distintos para laboratório e clínica + cor)
 const STATUS_META = {
   em_avaliacao: { label: "Em avaliação", clinicaLabel: "Por aceitar", color: "#B29A0E" },
   por_iniciar: { label: "Por iniciar", clinicaLabel: "Em produção", color: "#5C6898" },
@@ -34,6 +81,7 @@ const SOLICITACAO_LABELS = {
   cancelamento: "Cancelamento",
 };
 
+// Dados iniciais de demonstração usados no modo local (ou como estrutura base)
 function createDemoSeed() {
   const now = Date.now();
   const day = (d) => new Date(now + d * 86400000).toISOString();
@@ -41,17 +89,71 @@ function createDemoSeed() {
 
   return {
     clinicas: [
-      { id: "cli-1", nome: "Clínica Sorriso do Atlântico", email: "clinica@demo.pt", morada: "Rua do Mar, 24, Porto", nif: "501234567", faturacao: "Mensal", ativa: true, validada: true },
-      { id: "cli-2", nome: "Clínica Nova Luz", email: "novaluz@demo.pt", morada: "Av. Central, 81, Braga", nif: "509876543", faturacao: "Por trabalho", ativa: false, validada: false },
+      {
+        id: "cli-1",
+        nome: "Clínica Sorriso do Atlântico",
+        email: "clinica@demo.pt",
+        morada: "Rua do Mar, 24, Porto",
+        nif: "501234567",
+        faturacao: "Mensal",
+        ativa: true,
+        validada: true,
+      },
+      {
+        id: "cli-2",
+        nome: "Clínica Nova Luz",
+        email: "novaluz@demo.pt",
+        morada: "Av. Central, 81, Braga",
+        nif: "509876543",
+        faturacao: "Por trabalho",
+        ativa: false,
+        validada: false,
+      },
     ],
     medicos: [
-      { id: "med-1", clinicaId: "cli-1", nome: "Dra. Helena Duarte", numeroOrdem: "OMD 10482", ativo: true, especialidade: "Reabilitação oral e estética", email: "helena.duarte@sorrisoatlantico.pt" },
-      { id: "med-2", clinicaId: "cli-1", nome: "Dr. Miguel Reis", numeroOrdem: "OMD 11730", ativo: true, especialidade: "Implantologia e cirurgia", email: "miguel.reis@sorrisoatlantico.pt" },
-      { id: "med-3", clinicaId: "cli-1", nome: "Dra. Sofia Antunes", numeroOrdem: "OMD 6780", ativo: true, especialidade: "Prótese fixa e oclusão", email: "sofia.antunes@sorrisoatlantico.pt" },
+      {
+        id: "med-1",
+        clinicaId: "cli-1",
+        nome: "Dra. Helena Duarte",
+        numeroOrdem: "OMD 10482",
+        ativo: true,
+        especialidade: "Reabilitação oral e estética",
+        email: "helena.duarte@sorrisoatlantico.pt",
+      },
+      {
+        id: "med-2",
+        clinicaId: "cli-1",
+        nome: "Dr. Miguel Reis",
+        numeroOrdem: "OMD 11730",
+        ativo: true,
+        especialidade: "Implantologia e cirurgia",
+        email: "miguel.reis@sorrisoatlantico.pt",
+      },
+      {
+        id: "med-3",
+        clinicaId: "cli-1",
+        nome: "Dra. Sofia Antunes",
+        numeroOrdem: "OMD 6780",
+        ativo: true,
+        especialidade: "Prótese fixa e oclusão",
+        email: "sofia.antunes@sorrisoatlantico.pt",
+      },
     ],
     colaboradores: [
-      { id: "col-1", nome: "Catarina Domingos", email: "admin@demo.pt", funcao: "admin", permissoes: ["trabalhos", "solicitacoes", "configuracao", "clientes"] },
-      { id: "col-2", nome: "Rui Martins", email: "tecnico@demo.pt", funcao: "tecnico", permissoes: ["trabalhos", "solicitacoes"] },
+      {
+        id: "col-1",
+        nome: "Catarina Domingos",
+        email: "admin@demo.pt",
+        funcao: "admin",
+        permissoes: ["trabalhos", "solicitacoes", "configuracao", "clientes"],
+      },
+      {
+        id: "col-2",
+        nome: "Rui Martins",
+        email: "tecnico@demo.pt",
+        funcao: "tecnico",
+        permissoes: ["trabalhos", "solicitacoes"],
+      },
     ],
     etapas: [
       { id: "et-1", nome: "Gesso", ordem: 1, ativa: true },
@@ -65,48 +167,260 @@ function createDemoSeed() {
       { id: "et-26", nome: "Embalamento e envio final", ordem: 26, ativa: true },
     ],
     tipos: [
-      { id: "tip-coroa-zr", nome: "Coroa", descricao: "Coroa cerâmica com fresagem CAD/CAM e acabamento manual.", etapaIds: ["et-1", "et-2", "et-3", "et-4", "et-11", "et-21", "et-26"] },
-      { id: "tip-coroa-dissilicato", nome: "Faceta", descricao: "Faceta estética em dissilicato de lítio.", etapaIds: ["et-1", "et-2", "et-4", "et-21", "et-26"] },
-      { id: "tip-protese-esqueletico", nome: "Prótese esquelético", descricao: "Prótese removível esquelética com prova clínica.", etapaIds: ["et-1", "et-2", "et-3", "et-11", "et-19", "et-26"] },
-      { id: "tip-protese-hibrida", nome: "Prótese híbrida", descricao: "Prótese fixa híbrida sobre implantes.", etapaIds: ["et-1", "et-3", "et-4", "et-11", "et-19", "et-26"] },
-      { id: "tip-goteira-bruxismo", nome: "Goteira bruxismo", descricao: "Placa oclusal rígida acrilizada.", etapaIds: ["et-1", "et-2", "et-3", "et-19", "et-26"] },
+      {
+        id: "tip-coroa-zr",
+        nome: "Coroa",
+        descricao: "Coroa cerâmica com fresagem CAD/CAM e acabamento manual.",
+        etapaIds: ["et-1", "et-2", "et-3", "et-4", "et-11", "et-21", "et-26"],
+      },
+      {
+        id: "tip-coroa-dissilicato",
+        nome: "Faceta",
+        descricao: "Faceta estética em dissilicato de lítio.",
+        etapaIds: ["et-1", "et-2", "et-4", "et-21", "et-26"],
+      },
+      {
+        id: "tip-protese-esqueletico",
+        nome: "Prótese esquelético",
+        descricao: "Prótese removível esquelética com prova clínica.",
+        etapaIds: ["et-1", "et-2", "et-3", "et-11", "et-19", "et-26"],
+      },
+      {
+        id: "tip-protese-hibrida",
+        nome: "Prótese híbrida",
+        descricao: "Prótese fixa híbrida sobre implantes.",
+        etapaIds: ["et-1", "et-3", "et-4", "et-11", "et-19", "et-26"],
+      },
+      {
+        id: "tip-goteira-bruxismo",
+        nome: "Goteira bruxismo",
+        descricao: "Placa oclusal rígida acrilizada.",
+        etapaIds: ["et-1", "et-2", "et-3", "et-19", "et-26"],
+      },
     ],
     pedidosTrabalho: [
-      { id: "ped-trab-1", referencia: "PED-2025-0142", clinicaId: "cli-1", medicoId: "med-1", paciente: "M. A.", estado: "aceite", prazo: day(6), proximaConsulta: day(8), criadoEm: day(-6) },
-      { id: "ped-trab-2", referencia: "PED-2025-0143", clinicaId: "cli-1", medicoId: "med-2", paciente: "J. P.", estado: "em_avaliacao", prazo: day(9), proximaConsulta: day(11), criadoEm: day(-1) },
-      { id: "ped-trab-3", referencia: "PED-2025-0139", clinicaId: "cli-1", medicoId: "med-1", paciente: "A. C.", estado: "aceite", prazo: day(3), proximaConsulta: null, criadoEm: day(-10) },
-      { id: "ped-trab-4", referencia: "PED-2025-0128", clinicaId: "cli-1", medicoId: "med-2", paciente: "R. S.", estado: "aceite", prazo: day(-2), proximaConsulta: null, criadoEm: day(-18) },
+      {
+        id: "ped-trab-1",
+        referencia: "PED-2025-0142",
+        clinicaId: "cli-1",
+        medicoId: "med-1",
+        paciente: "M. A.",
+        estado: "aceite",
+        prazo: day(6),
+        proximaConsulta: day(8),
+        criadoEm: day(-6),
+      },
+      {
+        id: "ped-trab-2",
+        referencia: "PED-2025-0143",
+        clinicaId: "cli-1",
+        medicoId: "med-2",
+        paciente: "J. P.",
+        estado: "em_avaliacao",
+        prazo: day(9),
+        proximaConsulta: day(11),
+        criadoEm: day(-1),
+      },
+      {
+        id: "ped-trab-3",
+        referencia: "PED-2025-0139",
+        clinicaId: "cli-1",
+        medicoId: "med-1",
+        paciente: "A. C.",
+        estado: "aceite",
+        prazo: day(3),
+        proximaConsulta: null,
+        criadoEm: day(-10),
+      },
+      {
+        id: "ped-trab-4",
+        referencia: "PED-2025-0128",
+        clinicaId: "cli-1",
+        medicoId: "med-2",
+        paciente: "R. S.",
+        estado: "aceite",
+        prazo: day(-2),
+        proximaConsulta: null,
+        criadoEm: day(-18),
+      },
     ],
     trabalhos: [
-      { id: "trab-1a", pedidoTrabalhoId: "ped-trab-1", referencia: "PED-2025-0142-A", tipoId: "tip-coroa-zr", estado: "em_processamento", etapaAtualId: "et-4", dentes: ["11"], material: "Zircónia translúcida", atribuidoA: "col-2", criadoEm: day(-5), atualizadoEm: hour(-2), etapas: [{ etapaId: "et-1", concluidoEm: day(-4) }, { etapaId: "et-2", concluidoEm: day(-3) }, { etapaId: "et-3", concluidoEm: day(-2) }] },
-      { id: "trab-1b", pedidoTrabalhoId: "ped-trab-1", referencia: "PED-2025-0142-B", tipoId: "tip-protese-esqueletico", estado: "em_prova", etapaAtualId: "et-11", dentes: ["35", "36", "37"], material: "Crómio-Cobalto + Acrílico", atribuidoA: "col-2", criadoEm: day(-5), atualizadoEm: hour(-6), etapas: [{ etapaId: "et-1", concluidoEm: day(-4) }, { etapaId: "et-2", concluidoEm: day(-3) }, { etapaId: "et-3", concluidoEm: day(-2) }] },
-      { id: "trab-2a", pedidoTrabalhoId: "ped-trab-2", referencia: "PED-2025-0143-A", tipoId: "tip-coroa-dissilicato", estado: "em_avaliacao", etapaAtualId: "et-1", dentes: ["21"], material: "Dissilicato A2", atribuidoA: null, criadoEm: day(-1), atualizadoEm: day(-1), etapas: [] },
-      { id: "trab-3a", pedidoTrabalhoId: "ped-trab-3", referencia: "PED-2025-0139-A", tipoId: "tip-protese-hibrida", estado: "em_espera", etapaAtualId: "et-19", dentes: [], material: "Acrílico de alta resistência", atribuidoA: "col-2", motivoEspera: "A aguardar confirmação da cor pela clínica.", criadoEm: day(-10), atualizadoEm: day(-3), etapas: [{ etapaId: "et-1", concluidoEm: day(-9) }, { etapaId: "et-3", concluidoEm: day(-8) }] },
-      { id: "trab-3b", pedidoTrabalhoId: "ped-trab-3", referencia: "PED-2025-0139-B", tipoId: "tip-coroa-zr", estado: "concluido", etapaAtualId: "et-25", dentes: ["12"], material: "Zircónia", atribuidoA: "col-1", criadoEm: day(-10), atualizadoEm: hour(-18), etapas: [{ etapaId: "et-1", concluidoEm: day(-9) }, { etapaId: "et-21", concluidoEm: day(-2) }] },
-      { id: "trab-4a", pedidoTrabalhoId: "ped-trab-4", referencia: "PED-2025-0128-A", tipoId: "tip-goteira-bruxismo", estado: "entregue", etapaAtualId: "et-26", dentes: ["14", "13", "12", "11", "21", "22", "23", "24"], material: "Resina acrílica rígida", atribuidoA: "col-2", criadoEm: day(-18), atualizadoEm: hour(-40), etapas: [{ etapaId: "et-1", concluidoEm: day(-16) }, { etapaId: "et-26", concluidoEm: hour(-40) }] },
+      {
+        id: "trab-1a",
+        pedidoTrabalhoId: "ped-trab-1",
+        referencia: "PED-2025-0142-A",
+        tipoId: "tip-coroa-zr",
+        estado: "em_processamento",
+        etapaAtualId: "et-4",
+        dentes: ["11"],
+        material: "Zircónia translúcida",
+        atribuidoA: "col-2",
+        criadoEm: day(-5),
+        atualizadoEm: hour(-2),
+        etapas: [
+          { etapaId: "et-1", concluidoEm: day(-4) },
+          { etapaId: "et-2", concluidoEm: day(-3) },
+          { etapaId: "et-3", concluidoEm: day(-2) },
+        ],
+      },
+      {
+        id: "trab-1b",
+        pedidoTrabalhoId: "ped-trab-1",
+        referencia: "PED-2025-0142-B",
+        tipoId: "tip-protese-esqueletico",
+        estado: "em_prova",
+        etapaAtualId: "et-11",
+        dentes: ["35", "36", "37"],
+        material: "Crómio-Cobalto + Acrílico",
+        atribuidoA: "col-2",
+        criadoEm: day(-5),
+        atualizadoEm: hour(-6),
+        etapas: [
+          { etapaId: "et-1", concluidoEm: day(-4) },
+          { etapaId: "et-2", concluidoEm: day(-3) },
+          { etapaId: "et-3", concluidoEm: day(-2) },
+        ],
+      },
+      {
+        id: "trab-2a",
+        pedidoTrabalhoId: "ped-trab-2",
+        referencia: "PED-2025-0143-A",
+        tipoId: "tip-coroa-dissilicato",
+        estado: "em_avaliacao",
+        etapaAtualId: "et-1",
+        dentes: ["21"],
+        material: "Dissilicato A2",
+        atribuidoA: null,
+        criadoEm: day(-1),
+        atualizadoEm: day(-1),
+        etapas: [],
+      },
+      {
+        id: "trab-3a",
+        pedidoTrabalhoId: "ped-trab-3",
+        referencia: "PED-2025-0139-A",
+        tipoId: "tip-protese-hibrida",
+        estado: "em_espera",
+        etapaAtualId: "et-19",
+        dentes: [],
+        material: "Acrílico de alta resistência",
+        atribuidoA: "col-2",
+        motivoEspera: "A aguardar confirmação da cor pela clínica.",
+        criadoEm: day(-10),
+        atualizadoEm: day(-3),
+        etapas: [
+          { etapaId: "et-1", concluidoEm: day(-9) },
+          { etapaId: "et-3", concluidoEm: day(-8) },
+        ],
+      },
+      {
+        id: "trab-3b",
+        pedidoTrabalhoId: "ped-trab-3",
+        referencia: "PED-2025-0139-B",
+        tipoId: "tip-coroa-zr",
+        estado: "concluido",
+        etapaAtualId: "et-25",
+        dentes: ["12"],
+        material: "Zircónia",
+        atribuidoA: "col-1",
+        criadoEm: day(-10),
+        atualizadoEm: hour(-18),
+        etapas: [
+          { etapaId: "et-1", concluidoEm: day(-9) },
+          { etapaId: "et-21", concluidoEm: day(-2) },
+        ],
+      },
+      {
+        id: "trab-4a",
+        pedidoTrabalhoId: "ped-trab-4",
+        referencia: "PED-2025-0128-A",
+        tipoId: "tip-goteira-bruxismo",
+        estado: "entregue",
+        etapaAtualId: "et-26",
+        dentes: ["14", "13", "12", "11", "21", "22", "23", "24"],
+        material: "Resina acrílica rígida",
+        atribuidoA: "col-2",
+        criadoEm: day(-18),
+        atualizadoEm: hour(-40),
+        etapas: [
+          { etapaId: "et-1", concluidoEm: day(-16) },
+          { etapaId: "et-26", concluidoEm: hour(-40) },
+        ],
+      },
     ],
     materiais: [
-      { id: "mat-1", nome: "Zircónia translúcida", unidade: "discos", stock: 8, stockMinimo: 3, lote: "ZR-2408" },
-      { id: "mat-2", nome: "Cerâmica de estratificação", unidade: "g", stock: 240, stockMinimo: 100, lote: "CE-1182" },
+      {
+        id: "mat-1",
+        nome: "Zircónia translúcida",
+        unidade: "discos",
+        stock: 8,
+        stockMinimo: 3,
+        lote: "ZR-2408",
+      },
+      {
+        id: "mat-2",
+        nome: "Cerâmica de estratificação",
+        unidade: "g",
+        stock: 240,
+        stockMinimo: 100,
+        lote: "CE-1182",
+      },
     ],
     solicitacoes: [
-      { id: "sol-1", trabalhoId: "trab-4a", tipo: "conserto", estado: "pendente", motivo: "Ajuste oclusal após controlo clínico.", criadoEm: day(-5) },
+      {
+        id: "sol-1",
+        trabalhoId: "trab-4a",
+        tipo: "conserto",
+        estado: "pendente",
+        motivo: "Ajuste oclusal após controlo clínico.",
+        criadoEm: day(-5),
+      },
     ],
     notificacoes: [
-      { id: "not-1", destinatarioId: "cli-1", titulo: "Trabalho em prova", mensagem: "PED-2025-0142-B seguiu para prova clínica.", lida: false, criadoEm: hour(-8), trabalhoId: "trab-1b" },
+      {
+        id: "not-1",
+        destinatarioId: "cli-1",
+        titulo: "Trabalho em prova",
+        mensagem: "PED-2025-0142-B seguiu para prova clínica.",
+        lida: false,
+        criadoEm: hour(-8),
+        trabalhoId: "trab-1b",
+      },
     ],
     notas: [
-      { id: "nota-1", trabalhoId: "trab-1a", autorId: "col-2", conteudo: "Modelação validada e fresagem em curso.", visivelClinica: true, criadoEm: hour(-10) },
+      {
+        id: "nota-1",
+        trabalhoId: "trab-1a",
+        autorId: "col-2",
+        conteudo: "Modelação validada e fresagem em curso.",
+        visivelClinica: true,
+        criadoEm: hour(-10),
+      },
     ],
     mensagens: [
-      { id: "msg-1", autorId: "col-1", autorNome: "Catarina Domingos", texto: "O caso PED-2025-0142 encontra-se em produção. Prova prevista para a próxima semana.", criadoEm: hour(-20), trabalhoId: "trab-1b" },
+      {
+        id: "msg-1",
+        autorId: "col-1",
+        autorNome: "Catarina Domingos",
+        texto:
+          "O caso PED-2025-0142 encontra-se em produção. Prova prevista para a próxima semana.",
+        criadoEm: hour(-20),
+        trabalhoId: "trab-1b",
+      },
     ],
     ficheiros: [
-      { id: "stl-1", nome: "scan_superior_MA.stl", trabalhoId: "trab-1a", tamanhoKb: 1840, criadoEm: day(-6) },
+      {
+        id: "stl-1",
+        nome: "scan_superior_MA.stl",
+        trabalhoId: "trab-1a",
+        tamanhoKb: 1840,
+        criadoEm: day(-6),
+      },
     ],
   };
 }
 
+// Mapeamento entre o identificador interno da vista e a respetiva página HTML dedicada
 const PAGE_FILES = {
   resumo: "resumo.html",
   trabalhos: "trabalhos.html",
@@ -121,6 +435,7 @@ const PAGE_FILES = {
 
 const dedicatedPage = document.body?.dataset?.page || "";
 
+// Estado reativo em memória (vista ativa, utilizador, dados do backend, filtros e seleção)
 const state = {
   page: dedicatedPage || new URLSearchParams(window.location.search).get("page") || "resumo",
   user: JSON.parse(localStorage.getItem("labcd-user") || "{}"),
@@ -132,6 +447,7 @@ const state = {
   activeWorkId: null,
 };
 
+// Funções utilitárias: escape HTML (prevenção de XSS), formatação de datas e etiquetas de estado
 const esc = (value) =>
   String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -144,7 +460,11 @@ const fmtDate = (iso) => {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return new Intl.DateTimeFormat("pt-PT", { day: "2-digit", month: "short", year: "numeric" }).format(d);
+  return new Intl.DateTimeFormat("pt-PT", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(d);
 };
 
 const plural = (n, singular, pluralWord) => `${n} ${n === 1 ? singular : pluralWord}`;
@@ -152,7 +472,11 @@ const plural = (n, singular, pluralWord) => `${n} ${n === 1 ? singular : pluralW
 const isClinicaUser = () => state.user?.papel === "clinica";
 
 const statusMeta = (estado) => {
-  const meta = STATUS_META[estado] || { label: estado || "—", clinicaLabel: estado || "—", color: "#505672" };
+  const meta = STATUS_META[estado] || {
+    label: estado || "—",
+    clinicaLabel: estado || "—",
+    color: "#505672",
+  };
   return {
     text: isClinicaUser() ? meta.clinicaLabel : meta.label,
     color: meta.color,
@@ -167,7 +491,9 @@ const statusPill = (estado) => {
 const doctorLabel = (doctor) => {
   if (!doctor) return "Médico não atribuído";
   const name = String(doctor.nome || "").trim();
-  const cleanOmd = String(doctor.numeroOrdem || "").replace(/^OMD\s*/i, "").trim();
+  const cleanOmd = String(doctor.numeroOrdem || "")
+    .replace(/^OMD\s*/i, "")
+    .trim();
   const hasPrefix = /^(Dr\.|Dra\.|Dr\(a\)\.)\s/i.test(name);
   const full = hasPrefix ? name : `Dr(a). ${name}`;
   return cleanOmd ? `${full} (OMD ${cleanOmd})` : full;
@@ -175,6 +501,7 @@ const doctorLabel = (doctor) => {
 
 const byId = (list, id) => (list || []).find((x) => x.id === id) || null;
 
+// Mostra uma notificação temporária (toast) no topo da área de trabalho
 function showToast(message) {
   const toast = document.querySelector("#toast");
   toast.textContent = message;
@@ -185,20 +512,32 @@ function showToast(message) {
   }, 4000);
 }
 
+// Cliente HTTP autenticado para a API Django (injeta Authorization: Token e trata JSON/FormData)
 async function api(path, options = {}) {
   if (isLocalDemo) return null;
-  const headers = { Accept: "application/json", Authorization: `Token ${token}`, ...(options.headers || {}) };
+  const headers = {
+    Accept: "application/json",
+    Authorization: `Token ${token}`,
+    ...(options.headers || {}),
+  };
   if (!(options.body instanceof FormData) && !headers["Content-Type"]) {
     headers["Content-Type"] = "application/json";
   }
   const response = await fetch(API + path, { ...options, headers });
   const data = response.status === 204 ? null : await response.json().catch(() => null);
+  if (response.status === 401) {
+    localStorage.removeItem("labcd-token");
+    localStorage.removeItem("labcd-user");
+    window.location.href = "index.html";
+    throw new Error(data?.detail || "Sessão expirada.");
+  }
   if (!response.ok) {
     throw new Error(data?.detail || data?.error || "Erro na comunicação com o servidor.");
   }
   return data;
 }
 
+// Filtros de visibilidade por perfil: uma clínica só vê os seus próprios registos
 function visibleWorks() {
   const all = state.data.trabalhos || [];
   if (!isClinicaUser()) return all;
@@ -221,6 +560,7 @@ function visibleNotifications() {
   return all.filter((n) => n.destinatarioId === state.user.utilizadorId);
 }
 
+// Descarrega ficheiro STL/ZIP autenticado via Blob URL (ou simula em modo demo local)
 async function downloadStlFile(fileId, filename) {
   if (isLocalDemo) {
     showToast("Ficheiro demonstrativo em modo local.");
@@ -271,504 +611,55 @@ function visibleSolicitacoes() {
   return all.filter((s) => ids.has(s.trabalhoId));
 }
 
+// Define as páginas disponíveis na barra lateral consoante o perfil autenticado
 function getPages() {
   const base = [
     { id: "resumo", label: "Resumo", subtitle: "Visão geral dos casos e prazos clínicos." },
-    { id: "trabalhos", label: "Trabalhos", subtitle: isClinicaUser() ? "Estado de cada caso clínico enviado." : "Gestão de trabalhos, filtros e detalhe técnico." },
+    {
+      id: "trabalhos",
+      label: "Trabalhos",
+      subtitle: isClinicaUser()
+        ? "Estado de cada caso clínico enviado."
+        : "Gestão de trabalhos, filtros e detalhe técnico.",
+    },
     { id: "pedidos", label: "Pedidos", subtitle: "Prescrições submetidas e validação de entrada." },
-    { id: "solicitacoes", label: "Solicitações", subtitle: "Pedidos de conserto, reabertura e cancelamento." },
-    { id: "mensagens", label: "Mensagens", subtitle: "Canal direto entre a clínica e o laboratório." },
-    { id: "notificacoes", label: "Notificações", subtitle: "Alertas de prova, aceitação e entrega." },
-    { id: "ficheiros", label: "Ficheiros STL", subtitle: "Modelos tridimensionais e digitalizações associadas." },
+    {
+      id: "solicitacoes",
+      label: "Solicitações",
+      subtitle: "Pedidos de conserto, reabertura e cancelamento.",
+    },
+    {
+      id: "mensagens",
+      label: "Mensagens",
+      subtitle: "Canal direto entre a clínica e o laboratório.",
+    },
+    {
+      id: "notificacoes",
+      label: "Notificações",
+      subtitle: "Alertas de prova, aceitação e entrega.",
+    },
+    {
+      id: "ficheiros",
+      label: "Ficheiros STL",
+      subtitle: "Modelos tridimensionais e digitalizações associadas.",
+    },
   ];
   if (!isClinicaUser()) {
-    base.push({ id: "clientes", label: "Clínicas", subtitle: "Clínicas parceiras e respetivo corpo clínico." });
-    base.push({ id: "catalogo", label: "Catálogo e Stock", subtitle: "Tipos de trabalho, etapas de produção e materiais." });
+    base.push({
+      id: "clientes",
+      label: "Clínicas",
+      subtitle: "Clínicas parceiras e respetivo corpo clínico.",
+    });
+    base.push({
+      id: "catalogo",
+      label: "Catálogo e Stock",
+      subtitle: "Tipos de trabalho, etapas de produção e materiais.",
+    });
   }
   return base;
 }
 
-function renderOdontogram(selected, interactive = false) {
-  const set = new Set(selected || []);
-  const row = (teeth) =>
-    `<div class="odon-row">${teeth
-      .map((d, idx) => {
-        const sep = idx === 8 ? '<span class="odon-sep" aria-hidden="true"></span>' : "";
-        const cls = `tooth-btn ${set.has(d) ? "is-selected" : ""}`;
-        return `${sep}<button type="button" class="${cls}" data-tooth="${d}" ${interactive ? "" : "disabled"} aria-pressed="${set.has(d)}">${d}</button>`;
-      })
-      .join("")}</div>`;
-  return `<div class="odon-wrap"><span class="odon-label">Arcada superior</span>${row(UPPER_TEETH)}<span class="odon-label">Arcada inferior</span>${row(LOWER_TEETH)}</div>`;
-}
-
-function renderPipelineSummary(works) {
-  if (!works.length) return "";
-  const counts = new Map();
-  for (const w of works) {
-    const label = statusMeta(w.estado).text;
-    const color = statusMeta(w.estado).color;
-    const cur = counts.get(label) || { label, color, count: 0 };
-    cur.count += 1;
-    counts.set(label, cur);
-  }
-  const items = Array.from(counts.values());
-  const total = works.length;
-  return `
-    <div class="panel">
-      <div class="panel__head"><h2>Distribuição atual</h2><span class="subtext">${plural(total, "trabalho registado", "trabalhos registados")}</span></div>
-      <div class="pipeline-bar" role="img" aria-label="Distribuição proporcional de trabalhos por estado">
-        ${items.map((it) => `<div class="pipeline-seg" style="width:${(it.count / total) * 100}%;background:${it.color}" title="${esc(it.label)}: ${it.count}"></div>`).join("")}
-      </div>
-      <div class="pipeline-legend">
-        ${items.map((it) => `<span class="legend-item"><span class="dot" style="background:${it.color}"></span>${esc(it.label)}: <strong>${it.count}</strong></span>`).join("")}
-      </div>
-    </div>
-  `;
-}
-
-function renderSummaryPage() {
-  const works = visibleWorks();
-  const orders = visibleOrders();
-  const unread = visibleNotifications().filter((n) => !n.lida).length;
-  const clinica = isClinicaUser();
-
-  const kpis = clinica
-    ? [
-        { label: "Por aceitar", value: works.filter((w) => w.estado === "em_avaliacao").length, note: "Aguardar validação", page: "trabalhos" },
-        { label: "Em produção", value: works.filter((w) => !["em_avaliacao", "concluido", "entregue", "recusado", "cancelado"].includes(w.estado)).length, note: "Na bancada ou prova", page: "trabalhos" },
-        { label: "Concluídos", value: works.filter((w) => ["concluido", "entregue"].includes(w.estado)).length, note: "Prontos ou entregues", page: "trabalhos" },
-        { label: "Notificações por ler", value: unread, note: "Atualizações recentes", page: "notificacoes" },
-      ]
-    : [
-        { label: "Em produção", value: works.filter((w) => w.estado === "em_processamento").length, note: "Em execução ativa", page: "trabalhos" },
-        { label: "Pedidos por aceitar", value: orders.filter((p) => p.estado === "em_avaliacao").length, note: "Aguardar entrada", page: "pedidos" },
-        { label: "Em prova ou espera", value: works.filter((w) => ["em_prova", "em_espera"].includes(w.estado)).length, note: "Acompanhar clínica", page: "trabalhos" },
-        { label: "Notificações por ler", value: unread, note: "Alertas do sistema", page: "notificacoes" },
-      ];
-
-  const recentRows = works.slice(0, 6);
-
-  return `
-    <div class="kpi-grid">
-      ${kpis
-        .map(
-          (k) => `<button type="button" class="kpi-card" data-jump="${k.page}">
-            <small>${esc(k.label)}</small>
-            <strong>${k.value}</strong>
-            <span>${esc(k.note)}</span>
-          </button>`
-        )
-        .join("")}
-    </div>
-    ${renderPipelineSummary(works)}
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Referência</th>
-            <th>Tipo e paciente</th>
-            ${clinica ? "" : "<th>Etapa atual</th>"}
-            <th>Estado</th>
-            <th>Consulta / Prazo</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${
-            recentRows.length
-              ? recentRows
-                  .map((w) => {
-                    const p = byId(state.data.pedidosTrabalho, w.pedidoTrabalhoId);
-                    const tipo = byId(state.data.tipos, w.tipoId);
-                    const etapa = byId(state.data.etapas, w.etapaAtualId);
-                    return `<tr class="is-clickable" data-open-work="${esc(w.id)}">
-                      <td class="mono">${esc(w.referencia)}</td>
-                      <td><strong>${esc(tipo?.nome || "Trabalho")}</strong><span class="subtext">Paciente ${esc(p?.paciente || "—")}</span></td>
-                      ${clinica ? "" : `<td>${esc(etapa?.nome || "—")}</td>`}
-                      <td>${statusPill(w.estado)}</td>
-                      <td class="mono">${fmtDate(p?.proximaConsulta || p?.prazo)}</td>
-                    </tr>`;
-                  })
-                  .join("")
-              : `<tr><td colspan="${clinica ? 4 : 5}" class="empty-state">Sem trabalhos registados.</td></tr>`
-          }
-        </tbody>
-      </table>
-    </div>
-  `;
-}
-
-function filterWorksList() {
-  const clinica = isClinicaUser();
-  const q = state.search.trim().toLowerCase();
-
-  let list = visibleWorks().filter((w) => {
-    const p = byId(state.data.pedidosTrabalho, w.pedidoTrabalhoId);
-    const tipo = byId(state.data.tipos, w.tipoId);
-    const hay = `${w.referencia} ${p?.referencia || ""} ${p?.paciente || ""} ${w.material || ""} ${tipo?.nome || ""}`.toLowerCase();
-    if (q && !hay.includes(q)) return false;
-    if (state.statusFilter) {
-      if (clinica) {
-        if (state.statusFilter === "por_aceitar" && w.estado !== "em_avaliacao") return false;
-        if (state.statusFilter === "em_producao" && ["em_avaliacao", "concluido", "entregue", "recusado", "cancelado"].includes(w.estado)) return false;
-        if (state.statusFilter === "concluido" && !["concluido", "entregue"].includes(w.estado)) return false;
-      } else if (w.estado !== state.statusFilter) {
-        return false;
-      }
-    }
-    return true;
-  });
-
-  return list.sort((a, b) => {
-    if (state.sort === "recente") return new Date(b.criadoEm) - new Date(a.criadoEm);
-    const pa = byId(state.data.pedidosTrabalho, a.pedidoTrabalhoId);
-    const pb = byId(state.data.pedidosTrabalho, b.pedidoTrabalhoId);
-    const da = new Date(pa?.proximaConsulta || pa?.prazo || 0).getTime();
-    const db = new Date(pb?.proximaConsulta || pb?.prazo || 0).getTime();
-    return da - db;
-  });
-}
-
-function renderWorksTable() {
-  const clinica = isClinicaUser();
-  const list = filterWorksList();
-  return `
-    <table>
-      <thead>
-        <tr>
-          <th>Referência</th>
-          <th>Prescrição</th>
-          ${clinica ? "" : "<th>Etapa interna</th>"}
-          <th>Dentes</th>
-          <th>Estado</th>
-          <th>Próxima consulta</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${
-          list.length
-            ? list
-                .map((w) => {
-                  const p = byId(state.data.pedidosTrabalho, w.pedidoTrabalhoId);
-                  const tipo = byId(state.data.tipos, w.tipoId);
-                  const c = p ? byId(state.data.clinicas, p.clinicaId) : null;
-                  const etapa = byId(state.data.etapas, w.etapaAtualId);
-                  return `<tr class="is-clickable" data-open-work="${esc(w.id)}">
-                    <td class="mono">${esc(w.referencia)}</td>
-                    <td><strong>${esc(tipo?.nome || "Trabalho")}</strong> · Paciente ${esc(p?.paciente || "—")}<span class="subtext">${esc(c?.nome || "")}${w.material ? ` · ${esc(w.material)}` : ""}</span></td>
-                    ${clinica ? "" : `<td>${esc(etapa?.nome || "—")}</td>`}
-                    <td class="mono">${w.dentes?.length ? esc(w.dentes.join(", ")) : "Arcada / Total"}</td>
-                    <td>${statusPill(w.estado)}</td>
-                    <td class="mono">${fmtDate(p?.proximaConsulta || p?.prazo)}</td>
-                  </tr>`;
-                })
-                .join("")
-            : `<tr><td colspan="${clinica ? 5 : 6}" class="empty-state">Nenhum trabalho corresponde aos filtros aplicados.</td></tr>`
-        }
-      </tbody>
-    </table>
-  `;
-}
-
-function renderWorksPage() {
-  const clinica = isClinicaUser();
-
-  const filters = clinica
-    ? [
-        ["", "Todos"],
-        ["por_aceitar", "Por aceitar"],
-        ["em_producao", "Em produção"],
-        ["concluido", "Concluído"],
-      ]
-    : [
-        ["", "Todos"],
-        ["em_avaliacao", "Em avaliação"],
-        ["por_iniciar", "Por iniciar"],
-        ["em_processamento", "Em produção"],
-        ["em_prova", "Em prova"],
-        ["em_espera", "Em espera"],
-        ["concluido", "Concluído"],
-        ["entregue", "Entregue"],
-      ];
-
-  return `
-    <div class="panel">
-      <div class="filter-bar">
-        <input id="work-search" type="search" value="${esc(state.search)}" placeholder="Pesquisar por referência, paciente, tipo ou material...">
-        <select id="work-sort" aria-label="Ordenar trabalhos">
-          <option value="prazo" ${state.sort === "prazo" ? "selected" : ""}>Ordenar por próxima consulta</option>
-          <option value="recente" ${state.sort === "recente" ? "selected" : ""}>Ordenar por mais recentes</option>
-        </select>
-      </div>
-      <div class="chip-row" style="margin-top:0.8rem">
-        ${filters.map(([val, label]) => `<button type="button" class="filter-chip ${state.statusFilter === val ? "is-active" : ""}" data-status-filter="${val}">${esc(label)}</button>`).join("")}
-      </div>
-    </div>
-
-    <div class="table-wrap" id="works-table-wrap">
-      ${renderWorksTable()}
-    </div>
-  `;
-}
-
-function renderOrdersPage() {
-  const orders = visibleOrders();
-  const clinica = isClinicaUser();
-  if (!orders.length) {
-    return `<div class="empty-state"><strong>Sem pedidos registados</strong>Submeta o primeiro pedido utilizando o botão Novo pedido.</div>`;
-  }
-  return `
-    <div class="card-list">
-      ${orders
-        .map((p) => {
-          const c = byId(state.data.clinicas, p.clinicaId);
-          const m = byId(state.data.medicos, p.medicoId);
-          const items = (state.data.trabalhos || []).filter((w) => w.pedidoTrabalhoId === p.id);
-          return `<article class="record-card">
-            <div class="record-card__head">
-              <div>
-                <span class="record-card__title mono">${esc(p.referencia)}</span>
-                <span class="record-card__meta"> · Paciente ${esc(p.paciente)} · ${esc(c?.nome || "")}</span>
-              </div>
-              ${statusPill(p.estado)}
-            </div>
-            <div class="record-card__meta">${esc(doctorLabel(m))} · Próxima consulta: ${fmtDate(p.proximaConsulta || p.prazo)}</div>
-            <div class="tag-row">
-              ${items
-                .map((w) => `<button type="button" class="tag-btn" data-open-work="${esc(w.id)}">${esc(w.referencia)} · ${esc(byId(state.data.tipos, w.tipoId)?.nome || "Trabalho")}</button>`)
-                .join("")}
-            </div>
-            ${
-              !clinica && p.estado === "em_avaliacao"
-                ? `<div class="record-card__actions">
-                    <button type="button" class="btn btn--primary btn--sm" data-accept-order="${esc(p.id)}">Aceitar pedido</button>
-                    <button type="button" class="btn btn--danger btn--sm" data-reject-order="${esc(p.id)}">Recusar pedido</button>
-                  </div>`
-                : ""
-            }
-          </article>`;
-        })
-        .join("")}
-    </div>
-  `;
-}
-
-function renderSolicitacoesPage() {
-  const list = visibleSolicitacoes();
-  const clinica = isClinicaUser();
-  if (!list.length) {
-    return `<div class="empty-state"><strong>Sem solicitações especiais</strong>Os pedidos de conserto, reabertura ou cancelamento surgem aqui.</div>`;
-  }
-  return `
-    <div class="card-list">
-      ${list
-        .map((s) => {
-          const w = byId(state.data.trabalhos, s.trabalhoId);
-          const p = w ? byId(state.data.pedidosTrabalho, w.pedidoTrabalhoId) : null;
-          return `<article class="record-card">
-            <div class="record-card__head">
-              <div>
-                <span class="record-card__title">${esc(SOLICITACAO_LABELS[s.tipo] || s.tipo)}</span>
-                <span class="record-card__meta"> · ${esc(w?.referencia || "Trabalho")} · Paciente ${esc(p?.paciente || "—")}</span>
-              </div>
-              ${statusPill(s.estado)}
-            </div>
-            <div class="note-box">${esc(s.motivo)}</div>
-            <div class="record-card__meta">Submetido em ${fmtDate(s.criadoEm)}</div>
-            ${
-              !clinica && s.estado === "pendente"
-                ? `<div class="record-card__actions">
-                    <button type="button" class="btn btn--primary btn--sm" data-decide-sol="${esc(s.id)}" data-decision="true">Aceitar solicitação</button>
-                    <button type="button" class="btn btn--danger btn--sm" data-decide-sol="${esc(s.id)}" data-decision="false">Recusar</button>
-                  </div>`
-                : ""
-            }
-          </article>`;
-        })
-        .join("")}
-    </div>
-  `;
-}
-
-function renderMessagesPage() {
-  const msgs = state.data.mensagens || [];
-  const myId = state.user?.utilizadorId;
-  return `
-    <div class="panel chat-panel">
-      <div class="chat-feed">
-        ${
-          msgs.length
-            ? msgs
-                .slice()
-                .reverse()
-                .map((m) => {
-                  const mine = m.autorId === myId;
-                  return `<div class="chat-bubble ${mine ? "chat-bubble--mine" : ""}">
-                    <div class="chat-bubble__head">
-                      <strong>${esc(m.autorNome || "Equipa")}</strong>
-                      <span>${fmtDate(m.criadoEm)}</span>
-                    </div>
-                    <p>${esc(m.texto)}</p>
-                  </div>`;
-                })
-                .join("")
-            : `<div class="empty-state"><strong>Ainda sem mensagens</strong>Inicie uma conversa com o laboratório abaixo.</div>`
-        }
-      </div>
-      <form class="chat-composer" id="chat-form">
-        <input id="chat-input" type="text" placeholder="${isClinicaUser() ? "Escreva uma instrução para o laboratório..." : "Responder à clínica..."}" required>
-        <button class="btn btn--primary" type="submit">Enviar mensagem</button>
-      </form>
-    </div>
-  `;
-}
-
-function renderNotificationsPage() {
-  const list = visibleNotifications();
-  if (!list.length) {
-    return `<div class="empty-state"><strong>Sem notificações pendentes</strong>Todas as atualizações foram consultadas.</div>`;
-  }
-  const hasUnread = list.some((n) => !n.lida);
-  return `
-    ${hasUnread ? `<div style="display:flex;justify-content:flex-end"><button type="button" class="btn btn--ghost btn--sm" id="mark-all-read">Marcar todas como lidas</button></div>` : ""}
-    <div class="card-list">
-      ${list
-        .map(
-          (n) => `<article class="record-card" style="${n.lida ? "" : "border-color:#B29A0E;background:#FFFDF5"}">
-            <div class="record-card__head">
-              <strong class="record-card__title">${esc(n.titulo)}</strong>
-              <span class="record-card__meta">${fmtDate(n.criadoEm)}</span>
-            </div>
-            <p style="margin:0">${esc(n.mensagem)}</p>
-            <div class="record-card__actions">
-              ${n.trabalhoId ? `<button type="button" class="btn btn--ghost btn--sm" data-open-work="${esc(n.trabalhoId)}">Ver trabalho</button>` : ""}
-              ${!n.lida ? `<button type="button" class="btn btn--primary btn--sm" data-read-notif="${esc(n.id)}">Marcar como lida</button>` : ""}
-            </div>
-          </article>`
-        )
-        .join("")}
-    </div>
-  `;
-}
-
-function renderFilesPage() {
-  const workIds = new Set(visibleWorks().map((w) => w.id));
-  const files = isClinicaUser()
-    ? (state.data.ficheiros || []).filter((f) => workIds.has(f.trabalhoId))
-    : state.data.ficheiros || [];
-  return `
-    <div class="panel">
-      <div class="panel__head">
-        <h2>Modelos digitais recebidos</h2>
-        <button type="button" class="btn btn--primary btn--sm" id="open-stl-modal">Carregar ficheiro STL</button>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Ficheiro</th>
-              <th>Trabalho</th>
-              <th>Tamanho</th>
-              <th>Data</th>
-              <th>Ação</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${
-              files.length
-                ? files
-                    .map((f) => {
-                      const w = byId(state.data.trabalhos, f.trabalhoId);
-                      return `<tr>
-                        <td class="mono">${esc(f.nome)}</td>
-                        <td class="mono">${esc(w?.referencia || "—")}</td>
-                        <td class="mono">${esc(f.tamanhoKb || 0)} KB</td>
-                        <td>${fmtDate(f.criadoEm)}</td>
-                        <td>${isLocalDemo ? '<span class="subtext">Ficheiro local</span>' : `<button type="button" class="link-btn" data-download-stl="${esc(f.id)}" data-filename="${esc(f.nome)}">Descarregar</button>`}</td>
-                      </tr>`;
-                    })
-                    .join("")
-                : `<tr><td colspan="5" class="empty-state">Sem ficheiros STL associados.</td></tr>`
-            }
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
-}
-
-function renderClinicsPage() {
-  const clinics = state.data.clinicas || [];
-  return `
-    <div class="card-list">
-      ${clinics
-        .map((c) => {
-          const docs = (state.data.medicos || []).filter((m) => m.clinicaId === c.id);
-          return `<article class="record-card">
-            <div class="record-card__head">
-              <div>
-                <span class="record-card__title">${esc(c.nome)}</span>
-                <span class="record-card__meta"> · NIF ${esc(c.nif)} · ${esc(c.faturacao)}</span>
-              </div>
-              ${statusPill(c.ativa ? "aceite" : "cancelado")}
-            </div>
-            <div class="record-card__meta">${esc(c.email)} · ${esc(c.morada)}</div>
-            <div class="tag-row">
-              ${docs.map((m) => `<span class="tag-btn">${esc(doctorLabel(m))}</span>`).join("")}
-            </div>
-          </article>`;
-        })
-        .join("")}
-    </div>
-  `;
-}
-
-function renderCatalogPage() {
-  const tipos = state.data.tipos || [];
-  const mats = state.data.materiais || [];
-  return `
-    <div class="panel">
-      <div class="panel__head"><h2>Tipos de trabalho configurados</h2></div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Tipo</th><th>Descrição</th><th>Etapas no fluxo</th></tr></thead>
-          <tbody>
-            ${tipos
-              .map(
-                (t) => `<tr>
-                  <td><strong>${esc(t.nome)}</strong></td>
-                  <td>${esc(t.descricao || "—")}</td>
-                  <td class="mono">${plural(t.etapaIds?.length || 0, "etapa", "etapas")}</td>
-                </tr>`
-              )
-              .join("")}
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel__head"><h2>Stock de materiais e lotes</h2></div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Material</th><th>Lote</th><th>Disponível</th><th>Stock mínimo</th></tr></thead>
-          <tbody>
-            ${mats
-              .map(
-                (m) => `<tr>
-                  <td><strong>${esc(m.nome)}</strong></td>
-                  <td class="mono">${esc(m.lote)}</td>
-                  <td class="mono" style="color:${m.stock <= m.stockMinimo ? "#C93D49" : "#21244A"}">${m.stock} ${esc(m.unidade)}</td>
-                  <td class="mono">${m.stockMinimo} ${esc(m.unidade)}</td>
-                </tr>`
-              )
-              .join("")}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
-}
-
+// Abre o painel lateral (drawer) com os detalhes completos de um trabalho
 function openWorkDrawer(workId) {
   state.activeWorkId = workId;
   const w = byId(state.data.trabalhos, workId);
@@ -778,11 +669,14 @@ function openWorkDrawer(workId) {
   const clinica = isClinicaUser();
   const c = p ? byId(state.data.clinicas, p.clinicaId) : null;
   const m = p ? byId(state.data.medicos, p.medicoId) : null;
-  const notes = (state.data.notas || []).filter((n) => n.trabalhoId === w.id && (!clinica || n.visivelClinica));
+  const notes = (state.data.notas || []).filter(
+    (n) => n.trabalhoId === w.id && (!clinica || n.visivelClinica),
+  );
   const files = (state.data.ficheiros || []).filter((f) => f.trabalhoId === w.id);
 
   document.querySelector("#drawer-title").textContent = w.referencia;
-  document.querySelector("#drawer-sub").textContent = `${tipo?.nome || "Trabalho"} · Paciente ${p?.paciente || "—"}`;
+  document.querySelector("#drawer-sub").textContent =
+    `${tipo?.nome || "Trabalho"} · Paciente ${p?.paciente || "—"}`;
 
   let stageHtml = "";
   if (!clinica && tipo?.etapaIds?.length) {
@@ -839,7 +733,7 @@ function openWorkDrawer(workId) {
                 (f) => `<div class="note-box stl-row">
                   <span class="mono">${esc(f.nome)} · ${f.tamanhoKb} KB</span>
                   ${isLocalDemo ? '<span class="subtext">Local</span>' : `<button type="button" class="link-btn" data-download-stl="${esc(f.id)}" data-filename="${esc(f.nome)}">Descarregar</button>`}
-                </div>`
+                </div>`,
               )
               .join("")
           : '<span class="subtext">Ainda sem ficheiros anexados a este trabalho.</span>'
@@ -850,7 +744,12 @@ function openWorkDrawer(workId) {
       <h3>Notas clínicas e técnicas</h3>
       ${
         notes.length
-          ? notes.map((n) => `<div class="note-box">${esc(n.conteudo)}<span class="subtext">${fmtDate(n.criadoEm)}</span></div>`).join("")
+          ? notes
+              .map(
+                (n) =>
+                  `<div class="note-box">${esc(n.conteudo)}<span class="subtext">${fmtDate(n.criadoEm)}</span></div>`,
+              )
+              .join("")
           : '<span class="subtext">Sem notas registadas.</span>'
       }
       <form id="drawer-note-form" class="chat-composer" style="margin-top:0.4rem">
@@ -880,6 +779,7 @@ function closeWorkDrawer() {
   state.activeWorkId = null;
 }
 
+// Liga os eventos internos do drawer (mudança de estado, novo comentário e anexo de ficheiro)
 function bindDrawerActions(work) {
   bindStlDownloadButtons(document.querySelector("#drawer-body"));
   const advBtn = document.querySelector("#drawer-advance-btn");
@@ -895,7 +795,9 @@ function bindDrawerActions(work) {
           if (idx >= 0 && idx < ids.length - 1) {
             work.etapaAtualId = ids[idx + 1];
             const nextStage = byId(state.data.etapas, work.etapaAtualId);
-            work.estado = nextStage?.nome.toLowerCase().includes("prova") ? "em_prova" : "em_processamento";
+            work.estado = nextStage?.nome.toLowerCase().includes("prova")
+              ? "em_prova"
+              : "em_processamento";
           } else {
             work.estado = "concluido";
           }
@@ -985,6 +887,7 @@ function bindDrawerActions(work) {
   }
 }
 
+// Renderização principal: atualiza dados do utilizador, navegação lateral e vista ativa
 function render() {
   const pages = getPages();
   if (!pages.some((p) => p.id === state.page)) {
@@ -997,16 +900,19 @@ function render() {
   const current = pages.find((p) => p.id === state.page);
   const unreadCount = visibleNotifications().filter((n) => !n.lida).length;
 
-  document.querySelector("#portal-scope").textContent = isClinicaUser() ? "Portal da Clínica" : "Backoffice LAB CD";
+  document.querySelector("#portal-scope").textContent = isClinicaUser()
+    ? "Portal da Clínica"
+    : "Backoffice LAB CD";
   const name = state.user?.nome || state.user?.email || "Utilizador";
   document.querySelector("#user-name").textContent = name;
   document.querySelector("#user-role").textContent = ROLE_LABELS[state.user?.papel] || "Portal";
-  document.querySelector("#user-initials").textContent = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((x) => x[0].toUpperCase())
-    .join("") || "CD";
+  document.querySelector("#user-initials").textContent =
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((x) => x[0].toUpperCase())
+      .join("") || "CD";
 
   const localBanner = document.querySelector("#local-mode-banner");
   localBanner.hidden = !isLocalDemo;
@@ -1016,7 +922,10 @@ function render() {
 
   document.querySelector("#nav").innerHTML = pages
     .map((p) => {
-      const badge = p.id === "notificacoes" && unreadCount > 0 ? `<span class="nav-badge">${unreadCount}</span>` : "";
+      const badge =
+        p.id === "notificacoes" && unreadCount > 0
+          ? `<span class="nav-badge">${unreadCount}</span>`
+          : "";
       const href = PAGE_FILES[p.id] || "portal.html";
       return `<a class="nav-item ${state.page === p.id ? "is-active" : ""}" href="${href}" data-page="${p.id}"><span>${esc(p.label)}</span>${badge}</a>`;
     })
@@ -1031,6 +940,7 @@ function render() {
   bindDynamicHandlers();
 }
 
+// Navega para outra vista (redireciona para a página HTML dedicada ou troca em SPA)
 function switchPage(pageId) {
   switch (pageId) {
     case "trabalhos":
@@ -1054,6 +964,7 @@ function switchPage(pageId) {
   }
 }
 
+// Associa os eventos aos elementos gerados dinamicamente na vista atual
 function bindDynamicHandlers() {
   document.querySelectorAll("[data-page]").forEach((btn) => {
     btn.addEventListener("click", (event) => {
@@ -1127,7 +1038,10 @@ function bindDynamicHandlers() {
             }
           }
         } else {
-          await api(`/pedidos-trabalho/${encodeURIComponent(id)}/${isAccept ? "accept" : "reject"}/`, { method: "POST" });
+          await api(
+            `/pedidos-trabalho/${encodeURIComponent(id)}/${isAccept ? "accept" : "reject"}/`,
+            { method: "POST" },
+          );
           await refreshData();
         }
         showToast(isAccept ? "Pedido aceite para produção." : "Pedido recusado.");
@@ -1147,7 +1061,10 @@ function bindDynamicHandlers() {
           const sol = byId(state.data.solicitacoes, id);
           if (sol) sol.estado = aceite ? "aceite" : "recusada";
         } else {
-          await api(`/solicitacoes/${encodeURIComponent(id)}/decide/`, { method: "POST", body: JSON.stringify({ aceite }) });
+          await api(`/solicitacoes/${encodeURIComponent(id)}/decide/`, {
+            method: "POST",
+            body: JSON.stringify({ aceite }),
+          });
           await refreshData();
         }
         showToast(aceite ? "Solicitação aceite." : "Solicitação recusada.");
@@ -1210,7 +1127,11 @@ function bindDynamicHandlers() {
       if (isLocalDemo) {
         unread.forEach((n) => (n.lida = true));
       } else {
-        await Promise.all(unread.map((n) => api(`/notifications/${encodeURIComponent(n.id)}/read/`, { method: "POST" })));
+        await Promise.all(
+          unread.map((n) =>
+            api(`/notifications/${encodeURIComponent(n.id)}/read/`, { method: "POST" }),
+          ),
+        );
         await refreshData();
       }
       render();
@@ -1224,6 +1145,7 @@ function bindDynamicHandlers() {
   bindStlDownloadButtons(document.querySelector("#content"));
 }
 
+// Controlo dos modais de criação (novo pedido com odontograma e upload de STL)
 function setSidebarOpen(open) {
   document.querySelector("#sidebar").classList.toggle("is-open", open);
   document.querySelector("#sidebar-backdrop").hidden = !open;
@@ -1237,7 +1159,9 @@ function openOrderModal() {
   const typeSelect = document.querySelector("#order-type");
 
   clinicWrap.hidden = isClinicaUser();
-  clinicSelect.innerHTML = clinics.map((c) => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join("");
+  clinicSelect.innerHTML = clinics
+    .map((c) => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`)
+    .join("");
   if (isClinicaUser() && state.user.utilizadorId) {
     clinicSelect.value = state.user.utilizadorId;
   }
@@ -1245,12 +1169,16 @@ function openOrderModal() {
   const syncDoctors = () => {
     const cid = isClinicaUser() ? state.user.utilizadorId : clinicSelect.value;
     const docs = (state.data.medicos || []).filter((m) => !cid || m.clinicaId === cid);
-    doctorSelect.innerHTML = docs.map((m) => `<option value="${esc(m.id)}">${esc(doctorLabel(m))}</option>`).join("");
+    doctorSelect.innerHTML = docs
+      .map((m) => `<option value="${esc(m.id)}">${esc(doctorLabel(m))}</option>`)
+      .join("");
   };
   clinicSelect.onchange = syncDoctors;
   syncDoctors();
 
-  typeSelect.innerHTML = (state.data.tipos || []).map((t) => `<option value="${esc(t.id)}">${esc(t.nome)}</option>`).join("");
+  typeSelect.innerHTML = (state.data.tipos || [])
+    .map((t) => `<option value="${esc(t.id)}">${esc(t.nome)}</option>`)
+    .join("");
   const defaultDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
   document.querySelector("#order-date").value = defaultDate;
   document.querySelector("#order-error").textContent = "";
@@ -1279,7 +1207,9 @@ function renderOrderOdontogram() {
 function openStlModal() {
   const select = document.querySelector("#stl-work");
   const works = visibleWorks();
-  select.innerHTML = works.map((w) => `<option value="${esc(w.id)}">${esc(w.referencia)}</option>`).join("");
+  select.innerHTML = works
+    .map((w) => `<option value="${esc(w.id)}">${esc(w.referencia)}</option>`)
+    .join("");
   document.querySelector("#stl-error").textContent = "";
   document.querySelector("#stl-modal").hidden = false;
   document.body.classList.add("is-locked");
@@ -1293,6 +1223,7 @@ function closeDialogs() {
   }
 }
 
+// Recarrega o snapshot completo do portal a partir da API Django (ou mantém seed local)
 async function refreshData() {
   if (isLocalDemo) return;
   const [bootstrap, me] = await Promise.all([api("/bootstrap/"), api("/auth/me/")]);
@@ -1303,7 +1234,7 @@ async function refreshData() {
   }
 }
 
-// Global static event listeners
+// Eventos globais permanentes (barra lateral, modais, formulários, filtros e fecho por Escape)
 document.querySelector("#menu").addEventListener("click", () => {
   setSidebarOpen(!document.querySelector("#sidebar").classList.contains("is-open"));
 });
@@ -1319,7 +1250,9 @@ document.querySelector("#order-clear-teeth").addEventListener("click", () => {
   renderOrderOdontogram();
 });
 
-document.querySelectorAll("[data-close-dialog]").forEach((btn) => btn.addEventListener("click", closeDialogs));
+document
+  .querySelectorAll("[data-close-dialog]")
+  .forEach((btn) => btn.addEventListener("click", closeDialogs));
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     closeDialogs();
@@ -1333,7 +1266,9 @@ document.querySelector("#order-form").addEventListener("submit", async (e) => {
   const errorEl = document.querySelector("#order-error");
   errorEl.textContent = "";
 
-  const clinicaId = isClinicaUser() ? state.user.utilizadorId : document.querySelector("#order-clinic").value;
+  const clinicaId = isClinicaUser()
+    ? state.user.utilizadorId
+    : document.querySelector("#order-clinic").value;
   const medicoId = document.querySelector("#order-doctor").value;
   const paciente = document.querySelector("#order-patient").value.trim();
   const tipoId = document.querySelector("#order-type").value;
@@ -1462,7 +1397,12 @@ document.querySelector("#stl-form").addEventListener("submit", async (e) => {
 document.querySelector("#local-role-switch").addEventListener("change", (e) => {
   const role = e.target.value;
   const profiles = {
-    clinica: { utilizadorId: "cli-1", papel: "clinica", nome: "Clínica Sorriso do Atlântico", medicoId: "med-1" },
+    clinica: {
+      utilizadorId: "cli-1",
+      papel: "clinica",
+      nome: "Clínica Sorriso do Atlântico",
+      medicoId: "med-1",
+    },
     admin: { utilizadorId: "col-1", papel: "admin", nome: "Catarina Domingos" },
     tecnico: { utilizadorId: "col-2", papel: "tecnico", nome: "Rui Martins" },
   };
@@ -1492,10 +1432,15 @@ document.querySelector("#logout").addEventListener("click", async () => {
   }
 });
 
+// Arranque do portal: valida sessão/perfil, carrega dados da API e faz a primeira renderização
 async function init() {
   if (isLocalDemo) {
     if (!state.user?.papel) {
-      state.user = { utilizadorId: "cli-1", papel: "clinica", nome: "Clínica Sorriso do Atlântico" };
+      state.user = {
+        utilizadorId: "cli-1",
+        papel: "clinica",
+        nome: "Clínica Sorriso do Atlântico",
+      };
     }
     render();
     return;
