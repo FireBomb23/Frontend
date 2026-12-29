@@ -460,7 +460,7 @@ function renderFilesPage() {
                         <td class="mono">${esc(w?.referencia || "—")}</td>
                         <td class="mono">${esc(f.tamanhoKb || 0)} KB</td>
                         <td>${fmtDate(f.criadoEm)}</td>
-                        <td>${isLocalDemo ? '<span class="subtext">Ficheiro local</span>' : `<button type="button" class="link-btn" data-download-stl="${esc(f.id)}" data-filename="${esc(f.nome)}">Descarregar</button>`}</td>
+                        <td>${isLocalDemo ? '<span class="subtext">Ficheiro local</span>' : `<button type="button" class="link-btn" data-preview-stl="${esc(f.id)}" data-filename="${esc(f.nome)}">Ver 3D</button> · <button type="button" class="link-btn" data-download-stl="${esc(f.id)}" data-filename="${esc(f.nome)}">Descarregar</button>`}</td>
                       </tr>`;
                     })
                     .join("")

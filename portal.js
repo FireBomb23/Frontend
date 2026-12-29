@@ -583,8 +583,209 @@ async function downloadStlFile(fileId, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function parseStlBuffer(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+  const tris = [];
+  let isBinary = false;
+  if (bytes.length >= 84) {
+    const count = view.getUint32(80, true);
+    if (84 + count * 50 === bytes.length) isBinary = true;
+  }
+  if (isBinary) {
+    const count = view.getUint32(80, true);
+    const step = Math.max(1, Math.floor(count / 25000));
+    for (let i = 0; i < count; i += step) {
+      const off = 84 + i * 50;
+      const nx = view.getFloat32(off, true);
+      const ny = view.getFloat32(off + 4, true);
+      const nz = view.getFloat32(off + 8, true);
+      const v1 = [view.getFloat32(off + 12, true), view.getFloat32(off + 16, true), view.getFloat32(off + 20, true)];
+      const v2 = [view.getFloat32(off + 24, true), view.getFloat32(off + 28, true), view.getFloat32(off + 32, true)];
+      const v3 = [view.getFloat32(off + 36, true), view.getFloat32(off + 40, true), view.getFloat32(off + 44, true)];
+      tris.push({ n: [nx, ny, nz], v: [v1, v2, v3] });
+    }
+  } else {
+    const text = new TextDecoder("utf-8").decode(bytes);
+    const lines = text.split(/\r?\n/);
+    let curN = [0, 0, 1];
+    let curV = [];
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (line.startsWith("facet normal")) {
+        const p = line.split(/\s+/);
+        curN = [parseFloat(p[2]) || 0, parseFloat(p[3]) || 0, parseFloat(p[4]) || 1];
+        curV = [];
+      } else if (line.startsWith("vertex")) {
+        const p = line.split(/\s+/);
+        curV.push([parseFloat(p[1]) || 0, parseFloat(p[2]) || 0, parseFloat(p[3]) || 0]);
+        if (curV.length === 3) {
+          tris.push({ n: curN, v: curV });
+          curV = [];
+        }
+      }
+    }
+  }
+  return tris;
+}
+
+function openStlPreviewModal(filename, buffer) {
+  let layer = document.querySelector("#stl-preview-modal");
+  if (!layer) {
+    layer = document.createElement("div");
+    layer.id = "stl-preview-modal";
+    layer.className = "modal-layer";
+    layer.innerHTML = `
+      <section class="modal-dialog" role="dialog" aria-modal="true" style="max-width:760px">
+        <div class="modal-dialog__head">
+          <div>
+            <h2 id="stl-preview-title">Pré-visualização 3D</h2>
+            <p id="stl-preview-info">Arraste para rodar · Roda do rato para zoom</p>
+          </div>
+          <button class="icon-btn" type="button" id="stl-preview-close" aria-label="Fechar">✕</button>
+        </div>
+        <div style="padding:1rem;display:flex;flex-direction:column;gap:0.75rem">
+          <canvas id="stl-preview-canvas" width="700" height="420" style="width:100%;height:380px;background:#10132b;border:1px solid rgba(228,197,36,0.35);border-radius:12px;cursor:grab;touch-action:none"></canvas>
+          <div style="display:flex;gap:0.5rem;justify-content:flex-end">
+            <button type="button" class="btn btn--ghost btn--sm" id="stl-zoom-out">− Zoom</button>
+            <button type="button" class="btn btn--ghost btn--sm" id="stl-zoom-in">+ Zoom</button>
+            <button type="button" class="btn btn--ghost btn--sm" id="stl-reset">Repor vista</button>
+          </div>
+        </div>
+      </section>`;
+    document.body.appendChild(layer);
+    layer.querySelector("#stl-preview-close").addEventListener("click", () => {
+      layer.hidden = true;
+      document.body.classList.remove("is-locked");
+    });
+    layer.addEventListener("click", (e) => {
+      if (e.target === layer) {
+        layer.hidden = true;
+        document.body.classList.remove("is-locked");
+      }
+    });
+  }
+
+  const tris = parseStlBuffer(buffer);
+  layer.querySelector("#stl-preview-title").textContent = filename || "Modelo 3D STL";
+  layer.querySelector("#stl-preview-info").textContent =
+    tris.length ? `${tris.length} triângulos · Arraste para rodar · Scroll para zoom` : "STL sem geometria válida.";
+  layer.hidden = false;
+  document.body.classList.add("is-locked");
+
+  const canvas = layer.querySelector("#stl-preview-canvas");
+  const ctx = canvas.getContext("2d");
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const t of tris) {
+    for (const [x, y, z] of t.v) {
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+  }
+  const cx = (minX + maxX) / 2 || 0;
+  const cy = (minY + maxY) / 2 || 0;
+  const cz = (minZ + maxZ) / 2 || 0;
+  const span = Math.max(maxX - minX, maxY - minY, maxZ - minZ, 1);
+
+  let rotX = -0.55, rotY = 0.65, zoom = 1.0;
+
+  function draw() {
+    const w = canvas.width, h = canvas.height;
+    ctx.fillStyle = "#10132b";
+    ctx.fillRect(0, 0, w, h);
+    if (!tris.length) return;
+    const scale = (Math.min(w, h) * 0.62 * zoom) / span;
+    const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+    const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+
+    const projected = [];
+    for (const t of tris) {
+      const pts = [];
+      let avgZ = 0;
+      for (const [vx, vy, vz] of t.v) {
+        const dx = vx - cx, dy = vy - cy, dz = vz - cz;
+        const x1 = dx * cosY - dz * sinY;
+        const z1 = dx * sinY + dz * cosY;
+        const y2 = dy * cosX - z1 * sinX;
+        const z2 = dy * sinX + z1 * cosX;
+        pts.push([w / 2 + x1 * scale, h / 2 - y2 * scale, z2]);
+        avgZ += z2;
+      }
+      const ax = pts[1][0] - pts[0][0], ay = pts[1][1] - pts[0][1], az = pts[1][2] - pts[0][2];
+      const bx = pts[2][0] - pts[0][0], by = pts[2][1] - pts[0][1], bz = pts[2][2] - pts[0][2];
+      const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      const light = Math.abs((nx * 0.35 + ny * -0.45 + nz * 0.82) / nl);
+      projected.push({ pts, z: avgZ / 3, shade: Math.min(1, 0.28 + light * 0.72) });
+    }
+    projected.sort((a, b) => a.z - b.z);
+    for (const p of projected) {
+      const r = Math.round(228 * p.shade);
+      const g = Math.round(197 * p.shade);
+      const b = Math.round(36 * p.shade + 25 * (1 - p.shade));
+      ctx.beginPath();
+      ctx.moveTo(p.pts[0][0], p.pts[0][1]);
+      ctx.lineTo(p.pts[1][0], p.pts[1][1]);
+      ctx.lineTo(p.pts[2][0], p.pts[2][1]);
+      ctx.closePath();
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(16,19,43,0.35)";
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+    }
+  }
+
+  let dragging = false, lx = 0, ly = 0;
+  canvas.onpointerdown = (e) => { dragging = true; lx = e.clientX; ly = e.clientY; canvas.setPointerCapture(e.pointerId); };
+  canvas.onpointermove = (e) => {
+    if (!dragging) return;
+    rotY += (e.clientX - lx) * 0.01;
+    rotX += (e.clientY - ly) * 0.01;
+    lx = e.clientX; ly = e.clientY;
+    draw();
+  };
+  canvas.onpointerup = () => { dragging = false; };
+  canvas.onwheel = (e) => {
+    e.preventDefault();
+    zoom = Math.max(0.3, Math.min(4.0, zoom * (e.deltaY > 0 ? 0.9 : 1.1)));
+    draw();
+  };
+  layer.querySelector("#stl-zoom-in").onclick = () => { zoom = Math.min(4.0, zoom * 1.2); draw(); };
+  layer.querySelector("#stl-zoom-out").onclick = () => { zoom = Math.max(0.3, zoom * 0.8); draw(); };
+  layer.querySelector("#stl-reset").onclick = () => { rotX = -0.55; rotY = 0.65; zoom = 1.0; draw(); };
+  draw();
+}
+
+async function previewStlFile(fileId, filename) {
+  const res = await fetch(`${API}/ficheiros/${encodeURIComponent(fileId)}/download/`, {
+    headers: { Authorization: `Token ${token}` },
+  });
+  if (!res.ok) throw new Error(`Erro ao carregar STL (${res.status}).`);
+  const buf = await res.arrayBuffer();
+  openStlPreviewModal(filename, buf);
+}
+
 function bindStlDownloadButtons(root = document) {
   if (!root) return;
+  root.querySelectorAll("[data-preview-stl]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const fileId = btn.dataset.previewStl;
+      const filename = btn.dataset.filename || "modelo.stl";
+      const original = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "A abrir 3D...";
+      try {
+        await previewStlFile(fileId, filename);
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = original;
+      }
+    });
+  });
   root.querySelectorAll("[data-download-stl]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const fileId = btn.dataset.downloadStl;
@@ -732,7 +933,7 @@ function openWorkDrawer(workId) {
               .map(
                 (f) => `<div class="note-box stl-row">
                   <span class="mono">${esc(f.nome)} · ${f.tamanhoKb} KB</span>
-                  ${isLocalDemo ? '<span class="subtext">Local</span>' : `<button type="button" class="link-btn" data-download-stl="${esc(f.id)}" data-filename="${esc(f.nome)}">Descarregar</button>`}
+                  ${isLocalDemo ? '<span class="subtext">Local</span>' : `<span><button type="button" class="link-btn" data-preview-stl="${esc(f.id)}" data-filename="${esc(f.nome)}">Ver 3D</button> · <button type="button" class="link-btn" data-download-stl="${esc(f.id)}" data-filename="${esc(f.nome)}">Descarregar</button></span>`}
                 </div>`,
               )
               .join("")
