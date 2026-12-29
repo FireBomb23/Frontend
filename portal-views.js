@@ -1,33 +1,36 @@
 // Renderizadores de vistas do portal (odontograma, resumo, trabalhos, pedidos, solicitações, mensagens, notificações, STL, clínicas e catálogo)
-// Silhueta clínica SVG (raiz + coroa + fissura oclusal) por posição FDI
+// Ícone oclusal/vestibular limpo estilo software dentário (exocad/3Shape) por posição FDI
 function renderToothSvg(code, isLower) {
   const pos = Number(String(code).slice(-1));
-  let root = "";
-  let crown = "";
-  let groove = "";
   if (pos >= 6) {
-    // Molar: 2 raízes + coroa larga com 2 cúspides + sulco oclusal
-    root = "M10 19 C9 10 11 4 13 3 C15 4 16 11 16 18 M20 18 C20 11 21 4 23 3 C25 4 27 10 26 19";
-    crown = "M6 21 C6 17 10 16 18 16 C26 16 30 17 30 21 L29 33 C29 38 25 41 21 41 C19 41 18 39 18 39 C18 39 17 41 15 41 C11 41 7 38 7 33 Z";
-    groove = "M11 27 Q18 29 25 27 M18 23 L18 33";
-  } else if (pos >= 4) {
-    // Pré-molar: raiz cónica + coroa média bicúspide
-    root = "M13 18 C13 9 16 3 18 2 C20 3 23 9 23 18";
-    crown = "M9 21 C9 17 13 16 18 16 C23 16 27 17 27 21 L26 33 C26 38 22 40 18 40 C14 40 10 38 10 33 Z";
-    groove = "M13 28 Q18 30 23 28";
-  } else if (pos === 3) {
-    // Canino: raiz longa + cúspide pontiaguda
-    root = "M13 18 C14 8 16 2 18 1 C20 2 22 8 23 18";
-    crown = "M10 20 C10 16 14 15 18 15 C22 15 26 16 26 20 L25 31 C24 36 21 40 18 42 C15 40 12 36 11 31 Z";
-    groove = "M18 21 L18 35";
-  } else {
-    // Incisivo: raiz única + coroa de bordo incisal reto
-    root = "M13 18 C14 9 16 3 18 2 C20 3 22 9 23 18";
-    crown = "M9 20 C9 16 13 15 18 15 C23 15 27 16 27 20 L26 36 C26 39 23 40 18 40 C13 40 10 39 10 36 Z";
-    groove = "M13 35 L23 35";
+    // Molar: coroa quadrada arredondada com 4 cúspides oclusais
+    return `<svg class="tooth-svg tooth-svg--molar" viewBox="0 0 36 36" aria-hidden="true">
+      <rect class="tooth-crown" x="3" y="4" width="30" height="28" rx="9" ry="9"/>
+      <path class="tooth-groove" d="M9 18 H27 M18 10 V26"/>
+      <circle class="tooth-pit" cx="18" cy="18" r="1.6"/>
+    </svg>`;
   }
-  const flip = isLower ? ' transform="translate(0 44) scale(1 -1)"' : "";
-  return `<svg class="tooth-svg" viewBox="0 0 36 44" aria-hidden="true"><g${flip}><path class="tooth-root" d="${root}"/><path class="tooth-crown" d="${crown}"/><path class="tooth-groove" d="${groove}"/></g></svg>`;
+  if (pos >= 4) {
+    // Pré-molar: coroa oval bicúspide com sulco central
+    return `<svg class="tooth-svg tooth-svg--premolar" viewBox="0 0 32 36" aria-hidden="true">
+      <rect class="tooth-crown" x="4" y="5" width="24" height="26" rx="10" ry="10"/>
+      <path class="tooth-groove" d="M10 18 Q16 20 22 18"/>
+    </svg>`;
+  }
+  if (pos === 3) {
+    // Canino: coroa em escudo pontiagudo
+    const flip = isLower ? ' transform="translate(0 36) scale(1 -1)"' : "";
+    return `<svg class="tooth-svg tooth-svg--canine" viewBox="0 0 30 36" aria-hidden="true">
+      <path class="tooth-crown" d="M6 12 Q6 5 15 5 Q24 5 24 12 L23 23 Q22 29 15 32 Q8 29 7 23 Z"${flip}/>
+      <path class="tooth-groove" d="M15 11 V25"${flip}/>
+    </svg>`;
+  }
+  // Incisivo: coroa retangular limpa com bordo incisal suave
+  const flip = isLower ? ' transform="translate(0 36) scale(1 -1)"' : "";
+  return `<svg class="tooth-svg tooth-svg--incisor" viewBox="0 0 30 36" aria-hidden="true">
+    <path class="tooth-crown" d="M6 10 Q6 5 15 5 Q24 5 24 10 L23 29 Q23 31 19 31 H11 Q7 31 7 29 Z"${flip}/>
+    <path class="tooth-groove" d="M10 26 H20"${flip}/>
+  </svg>`;
 }
 
 // Gera o HTML do odontograma FDI anatómico (só leitura no detalhe ou interativo no novo pedido)
