@@ -197,17 +197,32 @@
 }
 
 .tooth-svg {
-  width: 28px;
-  height: 36px;
+  width: 32px;
+  height: 40px;
   display: block;
 }
 
-.tooth-svg path {
+.tooth-root {
+  fill: #e8edf5;
+  stroke: #94a3b8;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  transition: fill 0.15s ease, stroke 0.15s ease;
+}
+
+.tooth-crown {
   fill: #ffffff;
-  stroke: #94a0b8;
+  stroke: #475569;
   stroke-width: 1.6;
   stroke-linejoin: round;
   transition: fill 0.15s ease, stroke 0.15s ease;
+}
+
+.tooth-groove {
+  fill: none;
+  stroke: #cbd5e1;
+  stroke-width: 1.2;
+  stroke-linecap: round;
 }
 
 .tooth-num {
@@ -223,10 +238,19 @@
   color: var(--navy-deep);
 }
 
-.tooth-btn.is-selected .tooth-svg path {
+.tooth-btn.is-selected .tooth-root {
+  fill: #f3df72;
+  stroke: #9e8200;
+}
+
+.tooth-btn.is-selected .tooth-crown {
   fill: var(--gold);
   stroke: var(--navy-deep);
   stroke-width: 1.9;
+}
+
+.tooth-btn.is-selected .tooth-groove {
+  stroke: rgba(23, 26, 58, 0.4);
 }
 
 .tooth-btn.is-selected .tooth-num {

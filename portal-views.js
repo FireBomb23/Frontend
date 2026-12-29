@@ -1,23 +1,33 @@
 // Renderizadores de vistas do portal (odontograma, resumo, trabalhos, pedidos, solicitações, mensagens, notificações, STL, clínicas e catálogo)
-// Silhueta anatómica SVG por posição do dente FDI (1-2 incisivo, 3 canino, 4-5 pré-molar, 6-8 molar)
+// Silhueta clínica SVG (raiz + coroa + fissura oclusal) por posição FDI
 function renderToothSvg(code, isLower) {
   const pos = Number(String(code).slice(-1));
-  let path = "";
+  let root = "";
+  let crown = "";
+  let groove = "";
   if (pos >= 6) {
-    // Molar: coroa larga bicúspide + 2 raízes
-    path = "M7 3 C8 12 9 18 5 22 C3 25 3 34 6 38 C9 41 13 40 16 38 C19 40 23 41 26 38 C29 34 29 25 27 22 C23 18 24 12 25 3 C23 10 19 15 16 15 C13 15 9 10 7 3 Z";
+    // Molar: 2 raízes + coroa larga com 2 cúspides + sulco oclusal
+    root = "M10 19 C9 10 11 4 13 3 C15 4 16 11 16 18 M20 18 C20 11 21 4 23 3 C25 4 27 10 26 19";
+    crown = "M6 21 C6 17 10 16 18 16 C26 16 30 17 30 21 L29 33 C29 38 25 41 21 41 C19 41 18 39 18 39 C18 39 17 41 15 41 C11 41 7 38 7 33 Z";
+    groove = "M11 27 Q18 29 25 27 M18 23 L18 33";
   } else if (pos >= 4) {
-    // Pré-molar: coroa média + raiz afilada
-    path = "M12 2 C11 11 10 17 7 21 C5 25 6 35 9 38 C12 40 14 39 16 37 C18 39 20 40 23 38 C26 35 27 25 25 21 C22 17 21 11 20 2 C18 9 14 9 12 2 Z";
+    // Pré-molar: raiz cónica + coroa média bicúspide
+    root = "M13 18 C13 9 16 3 18 2 C20 3 23 9 23 18";
+    crown = "M9 21 C9 17 13 16 18 16 C23 16 27 17 27 21 L26 33 C26 38 22 40 18 40 C14 40 10 38 10 33 Z";
+    groove = "M13 28 Q18 30 23 28";
   } else if (pos === 3) {
-    // Canino: raiz longa + ponta central
-    path = "M16 1 C13 10 10 18 8 23 C6 28 9 35 16 40 C23 35 26 28 24 23 C22 18 19 10 16 1 Z";
+    // Canino: raiz longa + cúspide pontiaguda
+    root = "M13 18 C14 8 16 2 18 1 C20 2 22 8 23 18";
+    crown = "M10 20 C10 16 14 15 18 15 C22 15 26 16 26 20 L25 31 C24 36 21 40 18 42 C15 40 12 36 11 31 Z";
+    groove = "M18 21 L18 35";
   } else {
-    // Incisivo: coroa reta + raiz única
-    path = "M16 2 C13 10 11 17 8 21 C6 26 7 36 10 39 L22 39 C25 36 26 26 24 21 C21 17 19 10 16 2 Z";
+    // Incisivo: raiz única + coroa de bordo incisal reto
+    root = "M13 18 C14 9 16 3 18 2 C20 3 22 9 23 18";
+    crown = "M9 20 C9 16 13 15 18 15 C23 15 27 16 27 20 L26 36 C26 39 23 40 18 40 C13 40 10 39 10 36 Z";
+    groove = "M13 35 L23 35";
   }
-  const transform = isLower ? ' transform="translate(0 42) scale(1 -1)"' : "";
-  return `<svg class="tooth-svg" viewBox="0 0 32 42" aria-hidden="true"><path d="${path}"${transform}/></svg>`;
+  const flip = isLower ? ' transform="translate(0 44) scale(1 -1)"' : "";
+  return `<svg class="tooth-svg" viewBox="0 0 36 44" aria-hidden="true"><g${flip}><path class="tooth-root" d="${root}"/><path class="tooth-crown" d="${crown}"/><path class="tooth-groove" d="${groove}"/></g></svg>`;
 }
 
 // Gera o HTML do odontograma FDI anatómico (só leitura no detalhe ou interativo no novo pedido)
