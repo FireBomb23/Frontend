@@ -1,16 +1,40 @@
 // Renderizadores de vistas do portal (odontograma, resumo, trabalhos, pedidos, solicitações, mensagens, notificações, STL, clínicas e catálogo)
-// Gera o HTML do odontograma FDI (modo só de leitura no detalhe ou interativo no novo pedido)
+// Silhueta anatómica SVG por posição do dente FDI (1-2 incisivo, 3 canino, 4-5 pré-molar, 6-8 molar)
+function renderToothSvg(code, isLower) {
+  const pos = Number(String(code).slice(-1));
+  let path = "";
+  if (pos >= 6) {
+    // Molar: coroa larga bicúspide + 2 raízes
+    path = "M7 3 C8 12 9 18 5 22 C3 25 3 34 6 38 C9 41 13 40 16 38 C19 40 23 41 26 38 C29 34 29 25 27 22 C23 18 24 12 25 3 C23 10 19 15 16 15 C13 15 9 10 7 3 Z";
+  } else if (pos >= 4) {
+    // Pré-molar: coroa média + raiz afilada
+    path = "M12 2 C11 11 10 17 7 21 C5 25 6 35 9 38 C12 40 14 39 16 37 C18 39 20 40 23 38 C26 35 27 25 25 21 C22 17 21 11 20 2 C18 9 14 9 12 2 Z";
+  } else if (pos === 3) {
+    // Canino: raiz longa + ponta central
+    path = "M16 1 C13 10 10 18 8 23 C6 28 9 35 16 40 C23 35 26 28 24 23 C22 18 19 10 16 1 Z";
+  } else {
+    // Incisivo: coroa reta + raiz única
+    path = "M16 2 C13 10 11 17 8 21 C6 26 7 36 10 39 L22 39 C25 36 26 26 24 21 C21 17 19 10 16 2 Z";
+  }
+  const transform = isLower ? ' transform="translate(0 42) scale(1 -1)"' : "";
+  return `<svg class="tooth-svg" viewBox="0 0 32 42" aria-hidden="true"><path d="${path}"${transform}/></svg>`;
+}
+
+// Gera o HTML do odontograma FDI anatómico (só leitura no detalhe ou interativo no novo pedido)
 function renderOdontogram(selected, interactive = false) {
-  const set = new Set(selected || []);
-  const row = (teeth) =>
+  const set = new Set((selected || []).map(String));
+  const row = (teeth, isLower) =>
     `<div class="odon-row">${teeth
       .map((d, idx) => {
         const sep = idx === 8 ? '<span class="odon-sep" aria-hidden="true"></span>' : "";
-        const cls = `tooth-btn ${set.has(d) ? "is-selected" : ""}`;
-        return `${sep}<button type="button" class="${cls}" data-tooth="${d}" ${interactive ? "" : "disabled"} aria-pressed="${set.has(d)}">${d}</button>`;
+        const sel = set.has(String(d));
+        const cls = `tooth-btn ${isLower ? "tooth-btn--lower" : "tooth-btn--upper"} ${sel ? "is-selected" : ""}`;
+        const label = `<span class="tooth-num">${d}</span>`;
+        const svg = renderToothSvg(d, isLower);
+        return `${sep}<button type="button" class="${cls}" data-tooth="${d}" ${interactive ? "" : "disabled"} aria-pressed="${sel}" title="Dente FDI ${d}">${isLower ? `${svg}${label}` : `${label}${svg}`}</button>`;
       })
       .join("")}</div>`;
-  return `<div class="odon-wrap"><span class="odon-label">Arcada superior</span>${row(UPPER_TEETH)}<span class="odon-label">Arcada inferior</span>${row(LOWER_TEETH)}</div>`;
+  return `<div class="odon-wrap"><div class="odon-arch-head"><span class="odon-label">Arcada superior (Q1 · Q2)</span><span class="odon-hint">D ← → E</span></div>${row(UPPER_TEETH, false)}<div class="odon-midline" aria-hidden="true"></div><div class="odon-arch-head"><span class="odon-label">Arcada inferior (Q4 · Q3)</span></div>${row(LOWER_TEETH, true)}</div>`;
 }
 
 // Barra de distribuição de estados dos trabalhos (pipeline)

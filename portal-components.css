@@ -119,73 +119,142 @@
   background: var(--white);
 }
 
-/* Odontograma interativo com numeração dentária FDI */
+/* Odontograma anatómico interativo com numeração dentária FDI */
 .odon-wrap {
   display: grid;
-  gap: 0.6rem;
-  padding: 0.85rem;
+  gap: 0.55rem;
+  padding: 1rem;
   border-radius: var(--radius-md);
-  background: var(--paper);
+  background: linear-gradient(180deg, #f8f9fc 0%, #f1f3f9 100%);
   border: 1px solid var(--line);
   overflow-x: auto;
 }
 
+.odon-arch-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
 .odon-label {
-  font-size: 0.74rem;
-  font-weight: 600;
+  font-size: 0.72rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   color: var(--muted);
+}
+
+.odon-hint {
+  font-size: 0.7rem;
+  color: var(--muted);
+  letter-spacing: 0.05em;
+}
+
+.odon-midline {
+  height: 1px;
+  background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 12px);
+  margin-block: 0.15rem;
 }
 
 .odon-row {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  justify-content: center;
+  gap: 0.22rem;
   min-width: max-content;
 }
 
 .odon-sep {
   width: 2px;
-  height: 28px;
+  height: 44px;
   background: var(--line);
-  margin-inline: 0.25rem;
+  margin-inline: 0.35rem;
 }
 
 .tooth-btn {
-  width: 34px;
-  height: 38px;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  background: var(--white);
+  width: 36px;
+  padding: 4px 2px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--navy);
-  font-size: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.tooth-btn:disabled {
+  cursor: default;
+}
+
+.tooth-btn:not(:disabled):hover {
+  background: rgba(228, 197, 36, 0.14);
+  border-color: rgba(228, 197, 36, 0.6);
+  transform: translateY(-2px);
+}
+
+.tooth-svg {
+  width: 28px;
+  height: 36px;
+  display: block;
+}
+
+.tooth-svg path {
+  fill: #ffffff;
+  stroke: #94a0b8;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  transition: fill 0.15s ease, stroke 0.15s ease;
+}
+
+.tooth-num {
+  font-size: 0.7rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  display: grid;
-  place-items: center;
+  line-height: 1;
 }
 
 .tooth-btn.is-selected {
-  background: var(--gold);
+  background: rgba(228, 197, 36, 0.22);
   border-color: var(--gold-ink);
   color: var(--navy-deep);
-  font-weight: 700;
+}
+
+.tooth-btn.is-selected .tooth-svg path {
+  fill: var(--gold);
+  stroke: var(--navy-deep);
+  stroke-width: 1.9;
+}
+
+.tooth-btn.is-selected .tooth-num {
+  font-weight: 800;
 }
 
 @media (min-width: 580px) {
   .drawer .odon-row {
-    gap: 2px;
+    gap: 1px;
   }
 
   .drawer .odon-sep {
-    margin-inline: 3px;
+    height: 34px;
+    margin-inline: 4px;
   }
 
   .drawer .tooth-btn {
     width: 26px;
-    height: 34px;
-    font-size: 0.72rem;
+    padding: 2px 1px;
+  }
+
+  .drawer .tooth-svg {
+    width: 21px;
+    height: 27px;
+  }
+
+  .drawer .tooth-num {
+    font-size: 0.64rem;
   }
 }
 
