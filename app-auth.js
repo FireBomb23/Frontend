@@ -116,11 +116,9 @@ document.querySelectorAll("[data-open-login]").forEach((button) => {
   button.addEventListener("click", () => {
     openModal(loginModal);
     const input =
-      authMode === "omd"
-        ? document.querySelector("#login-omd")
-        : authMode === "recover"
-          ? document.querySelector("#recover-email")
-          : document.querySelector("#login-email");
+      authMode === "recover"
+        ? document.querySelector("#recover-email")
+        : document.querySelector("#login-email");
     if (input) input.focus();
   });
 });
@@ -225,53 +223,7 @@ if (togglePasswordButton) {
   });
 }
 
-// Botões de preenchimento rápido para perfis de demonstração e acesso offline ao portal
-const DEMO_USERS = {
-  "clinica@demo.pt": {
-    utilizadorId: "cli-1",
-    papel: "clinica",
-    nome: "Clínica Sorriso do Atlântico",
-  },
-  "admin@demo.pt": { utilizadorId: "col-1", papel: "admin", nome: "Catarina Domingos" },
-  "tecnico@demo.pt": { utilizadorId: "col-2", papel: "tecnico", nome: "Rui Martins" },
-};
-
-document.querySelectorAll("[data-fill-email]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    setAuthMode("email");
-    document.querySelector("#login-email").value = btn.dataset.fillEmail;
-    document.querySelector("#login-password").value = btn.dataset.fillPass;
-  });
-});
-
-document.querySelectorAll("[data-fill-omd]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    setAuthMode("omd");
-    document.querySelector("#login-omd").value = btn.dataset.fillOmd;
-    document.querySelector("#login-pin").value = btn.dataset.fillPin;
-  });
-});
-
-const demoLocalBtn = document.querySelector("#demo-local-btn");
-if (demoLocalBtn) {
-  demoLocalBtn.addEventListener("click", () => {
-    const emailVal = document.querySelector("#login-email").value.trim().toLowerCase();
-    const fallbackUser =
-      authMode === "omd"
-        ? {
-            utilizadorId: "cli-1",
-            papel: "clinica",
-            nome: "Clínica Sorriso do Atlântico",
-            medicoId: "med-1",
-          }
-        : DEMO_USERS[emailVal] || DEMO_USERS["clinica@demo.pt"];
-    localStorage.setItem("labcd-token", "demo-local");
-    localStorage.setItem("labcd-user", JSON.stringify(fallbackUser));
-    window.location.href = "portal.html";
-  });
-}
-
-// Submissão do formulário de login e do fluxo de recuperação de palavra-passe (2 passos)
+// Submissão do formulário de login (email + palavra-passe) e recuperação (2 passos)
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   loginError.textContent = "";
@@ -344,24 +296,14 @@ loginForm.addEventListener("submit", async (event) => {
     return;
   }
 
-  const endpoint = authMode === "omd" ? "/auth/omd-login/" : "/auth/login/";
-  const payload =
-    authMode === "omd"
-      ? {
-          omd: document.querySelector("#login-omd").value.trim(),
-          pin: document.querySelector("#login-pin").value.trim(),
-        }
-      : {
-          email: document.querySelector("#login-email").value.trim(),
-          password: document.querySelector("#login-password").value,
-        };
+  const endpoint = "/auth/login/";
+  const payload = {
+    email: document.querySelector("#login-email").value.trim(),
+    password: document.querySelector("#login-password").value,
+  };
 
-  if (authMode === "email" && (!payload.email || !payload.password)) {
+  if (!payload.email || !payload.password) {
     loginError.textContent = "Indique o email e a palavra-passe para entrar.";
-    return;
-  }
-  if (authMode === "omd" && (!payload.omd || !payload.pin)) {
-    loginError.textContent = "Indique a cédula OMD e o PIN de 4 dígitos.";
     return;
   }
 

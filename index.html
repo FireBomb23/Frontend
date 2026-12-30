@@ -629,10 +629,10 @@
 
             <dl class="standards-list">
               <div>
-                <dt>Acesso por clínica e cédula OMD</dt>
+                <dt>Acesso reservado por perfil</dt>
                 <dd>
-                  A entrada pode ser feita com credenciais da clínica ou com cédula profissional OMD
-                  e PIN do médico prescritor.
+                  A entrada é feita com as credenciais de conta (email e palavra-passe), com
+                  permissões diferenciadas para Administrador, Colaborador e Clínica.
                 </dd>
               </div>
               <div>
@@ -981,27 +981,6 @@
           </button>
         </div>
 
-        <div class="auth-tabs" role="tablist" aria-label="Método de autenticação">
-          <button
-            class="auth-tab is-active"
-            type="button"
-            role="tab"
-            aria-selected="true"
-            data-auth-mode="email"
-          >
-            Email
-          </button>
-          <button
-            class="auth-tab"
-            type="button"
-            role="tab"
-            aria-selected="false"
-            data-auth-mode="omd"
-          >
-            Cédula OMD
-          </button>
-        </div>
-
         <form id="login-form" novalidate>
           <div data-auth-panel="email">
             <div class="field">
@@ -1041,23 +1020,6 @@
                   Mostrar
                 </button>
               </div>
-            </div>
-          </div>
-
-          <div data-auth-panel="omd" hidden>
-            <div class="field">
-              <label for="login-omd">Cédula OMD</label>
-              <input id="login-omd" type="text" inputmode="numeric" placeholder="Ex.: 10482" />
-            </div>
-            <div class="field">
-              <label for="login-pin">PIN de 4 dígitos</label>
-              <input
-                id="login-pin"
-                type="password"
-                inputmode="numeric"
-                maxlength="4"
-                placeholder="••••"
-              />
             </div>
           </div>
 
@@ -1107,46 +1069,6 @@
             Entrar no portal
           </button>
         </form>
-
-        <details class="demo-drawer">
-          <summary>Credenciais de avaliação</summary>
-          <div class="demo-drawer__body">
-            <button
-              class="demo-chip"
-              type="button"
-              data-fill-email="clinica@demo.pt"
-              data-fill-pass="demo2025"
-            >
-              <strong>Clínica Sorriso do Atlântico</strong>
-              <span>clinica@demo.pt</span>
-            </button>
-            <button
-              class="demo-chip"
-              type="button"
-              data-fill-email="admin@demo.pt"
-              data-fill-pass="admin2025"
-            >
-              <strong>Catarina Domingos · Direção</strong>
-              <span>admin@demo.pt</span>
-            </button>
-            <button
-              class="demo-chip"
-              type="button"
-              data-fill-email="tecnico@demo.pt"
-              data-fill-pass="tecnico2025"
-            >
-              <strong>Rui Martins · Bancada técnica</strong>
-              <span>tecnico@demo.pt</span>
-            </button>
-            <button class="demo-chip" type="button" data-fill-omd="10482" data-fill-pin="4821">
-              <strong>Dra. Helena Duarte · Cédula OMD 10482</strong>
-              <span>PIN 4821</span>
-            </button>
-            <button class="button button--secondary button--full" type="button" id="demo-local-btn">
-              Abrir portal em modo local
-            </button>
-          </div>
-        </details>
       </section>
     </div>
 

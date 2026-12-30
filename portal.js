@@ -7,13 +7,15 @@
  * Clínicas e Catálogo), o odontograma FDI interativo e o painel lateral de detalhe (drawer).
  */
 
-// Configuração da API e verificação imediata de sessão no localStorage
+// Configuração da API e verificação imediata de sessão no localStorage (sem modo demo local)
 const API = (window.LABCD_API_URL || "http://127.0.0.1:8000/api").replace(/\/$/, "");
 const token = localStorage.getItem("labcd-token");
-if (!token) window.location.href = "index.html";
-
-// Quando o token é "demo-local", o portal funciona offline com dados de demonstração
-const isLocalDemo = token === "demo-local";
+if (!token || token === "demo-local") {
+  localStorage.removeItem("labcd-token");
+  localStorage.removeItem("labcd-user");
+  window.location.href = "index.html";
+}
+const isLocalDemo = false;
 
 // Numeração dentária padrão FDI (arcada superior e inferior) para o odontograma
 const UPPER_TEETH = [
