@@ -1,53 +1,129 @@
 // Renderizadores de vistas do portal (odontograma, resumo, trabalhos, pedidos, solicitações, mensagens, notificações, STL, clínicas e catálogo)
-// Ícone oclusal/vestibular limpo estilo software dentário (exocad/3Shape) por posição FDI
+// Silhueta anatómica realista (vista vestibular com brilho de esmalte) para cada dente FDI (1..8)
 function renderToothSvg(code, isLower) {
-  const pos = Number(String(code).slice(-1));
-  if (pos >= 6) {
-    // Molar: coroa quadrada arredondada com 4 cúspides oclusais
-    return `<svg class="tooth-svg tooth-svg--molar" viewBox="0 0 36 36" aria-hidden="true">
-      <rect class="tooth-crown" x="3" y="4" width="30" height="28" rx="9" ry="9"/>
-      <path class="tooth-groove" d="M9 18 H27 M18 10 V26"/>
-      <circle class="tooth-pit" cx="18" cy="18" r="1.6"/>
-    </svg>`;
-  }
-  if (pos >= 4) {
-    // Pré-molar: coroa oval bicúspide com sulco central
-    return `<svg class="tooth-svg tooth-svg--premolar" viewBox="0 0 32 36" aria-hidden="true">
-      <rect class="tooth-crown" x="4" y="5" width="24" height="26" rx="10" ry="10"/>
-      <path class="tooth-groove" d="M10 18 Q16 20 22 18"/>
-    </svg>`;
-  }
-  if (pos === 3) {
-    // Canino: coroa em escudo pontiagudo
-    const flip = isLower ? ' transform="translate(0 36) scale(1 -1)"' : "";
-    return `<svg class="tooth-svg tooth-svg--canine" viewBox="0 0 30 36" aria-hidden="true">
-      <path class="tooth-crown" d="M6 12 Q6 5 15 5 Q24 5 24 12 L23 23 Q22 29 15 32 Q8 29 7 23 Z"${flip}/>
-      <path class="tooth-groove" d="M15 11 V25"${flip}/>
-    </svg>`;
-  }
-  // Incisivo: coroa retangular limpa com bordo incisal suave
-  const flip = isLower ? ' transform="translate(0 36) scale(1 -1)"' : "";
-  return `<svg class="tooth-svg tooth-svg--incisor" viewBox="0 0 30 36" aria-hidden="true">
-    <path class="tooth-crown" d="M6 10 Q6 5 15 5 Q24 5 24 10 L23 29 Q23 31 19 31 H11 Q7 31 7 29 Z"${flip}/>
-    <path class="tooth-groove" d="M10 26 H20"${flip}/>
+  const s = String(code);
+  const quad = Number(s[0]);
+  const pos = Number(s[1]);
+  const mirrorX = quad === 2 || quad === 3;
+  // 8 contornos anatómicos distintos (viewBox 0 0 40 52, coroa em baixo p/ superior e invertida p/ inferior)
+  const shapes = {
+    // 1: Incisivo central (coroa larga retangular arredondada + raiz cónica suave)
+    1: {
+      root: "M13 22 C13 13 15 4 20 3 C25 4 27 13 27 22 Z",
+      crown: "M10 22 C10 19 14 18 20 18 C26 18 30 19 30 22 L29 44 C29 47 26 48 20 48 C14 48 11 47 11 44 Z",
+      shine: "M14 24 C14 22 16 21 18 21 L17 42 C15 42 14 41 14 39 Z",
+      w: 32,
+    },
+    // 2: Incisivo lateral (mais estreito e delicado)
+    2: {
+      root: "M14 22 C14 13 16 5 20 4 C24 5 26 13 26 22 Z",
+      crown: "M12 22 C12 19 15 18 20 18 C25 18 28 19 28 22 L27 43 C27 46 24 47 20 47 C16 47 13 46 13 43 Z",
+      shine: "M15 24 C15 22 17 21 18 21 L18 41 C16 41 15 40 15 38 Z",
+      w: 28,
+    },
+    // 3: Canino (raiz longa + cúspide pontiaguda elegante)
+    3: {
+      root: "M13 22 C14 12 16 2 20 1 C24 2 26 12 27 22 Z",
+      crown: "M11 22 C11 19 15 18 20 18 C25 18 29 19 29 22 L28 38 C27 43 23 47 20 49 C17 47 13 43 12 38 Z",
+      shine: "M15 24 C15 22 17 21 19 21 L18 43 C16 41 15 38 15 35 Z",
+      w: 30,
+    },
+    // 4: 1.º Pré-molar (coroa bicúspide compacta)
+    4: {
+      root: "M13 23 C13 13 16 5 20 4 C24 5 27 13 27 23 Z",
+      crown: "M9 23 C9 19 14 18 20 18 C26 18 31 19 31 23 L30 40 C29 45 25 47 20 47 C15 47 11 45 10 40 Z",
+      shine: "M13 25 C13 23 15 22 17 22 L17 41 C15 41 13 39 13 37 Z",
+      w: 31,
+    },
+    // 5: 2.º Pré-molar (ligeiramente mais arredondado)
+    5: {
+      root: "M13 23 C13 14 16 6 20 5 C24 6 27 14 27 23 Z",
+      crown: "M9 23 C9 19 14 18 20 18 C26 18 31 19 31 23 L30 41 C29 45 25 47 20 47 C15 47 11 45 10 41 Z",
+      shine: "M13 25 C13 23 15 22 17 22 L17 41 C15 41 13 39 13 37 Z",
+      w: 31,
+    },
+    // 6: 1.º Molar (largo, 2 raízes suaves + 2 cúspides vestibulares)
+    6: {
+      root: "M9 24 C8 14 10 5 14 4 C17 5 18 12 20 16 C22 12 23 5 26 4 C30 5 32 14 31 24 Z",
+      crown: "M5 24 C5 19 11 18 20 18 C29 18 35 19 35 24 L34 40 C34 45 29 48 24 47 C22 47 21 45 20 44 C19 45 18 47 16 47 C11 48 6 45 6 40 Z",
+      shine: "M10 25 C10 23 12 22 15 22 L14 41 C11 41 10 39 10 37 Z",
+      w: 38,
+    },
+    // 7: 2.º Molar (ligeiramente menor que o 1.º molar)
+    7: {
+      root: "M10 24 C9 15 11 6 15 5 C18 6 19 13 20 16 C21 13 22 6 25 5 C29 6 31 15 30 24 Z",
+      crown: "M6 24 C6 19 11 18 20 18 C29 18 34 19 34 24 L33 40 C33 45 28 47 24 47 C22 46 21 45 20 44 C19 45 18 46 16 47 C12 47 7 45 7 40 Z",
+      shine: "M11 25 C11 23 13 22 15 22 L15 41 C12 41 11 39 11 37 Z",
+      w: 36,
+    },
+    // 8: 3.º Molar / Siso (mais compacto e arredondado)
+    8: {
+      root: "M12 24 C11 15 14 7 17 6 C19 7 20 13 20 16 C20 13 21 7 23 6 C26 7 29 15 28 24 Z",
+      crown: "M7 24 C7 20 12 19 20 19 C28 19 33 20 33 24 L32 39 C31 44 27 46 23 46 C21 46 20 44 20 44 C20 44 19 46 17 46 C13 46 9 44 8 39 Z",
+      shine: "M12 25 C12 23 14 22 16 22 L15 40 C13 40 12 38 12 36 Z",
+      w: 34,
+    },
+  };
+
+  const sh = shapes[pos] || shapes[1];
+  const transforms = [];
+  if (isLower) transforms.push("translate(0 52) scale(1 -1)");
+  if (mirrorX) transforms.push("translate(40 0) scale(-1 1)");
+  const tf = transforms.length ? ` transform="${transforms.join(" ")}"` : "";
+
+  return `<svg class="tooth-svg" style="width:${sh.w}px" viewBox="0 0 40 52" aria-hidden="true">
+    <g${tf}>
+      <path class="tooth-root" d="${sh.root}"/>
+      <path class="tooth-crown" d="${sh.crown}"/>
+      <path class="tooth-shine" d="${sh.shine}"/>
+    </g>
   </svg>`;
 }
 
-// Gera o HTML do odontograma FDI anatómico (só leitura no detalhe ou interativo no novo pedido)
+// Gera o HTML do odontograma FDI anatómico com curvatura suave de arcada
 function renderOdontogram(selected, interactive = false) {
   const set = new Set((selected || []).map(String));
+  // Curvatura subtil de arcada (incisivos ligeiramente destacados face aos molares)
+  const archCurve = { 1: 0, 2: 1, 3: 2, 4: 4, 5: 6, 6: 8, 7: 10, 8: 12 };
   const row = (teeth, isLower) =>
-    `<div class="odon-row">${teeth
+    `<div class="odon-row ${isLower ? "odon-row--lower" : "odon-row--upper"}">${teeth
       .map((d, idx) => {
         const sep = idx === 8 ? '<span class="odon-sep" aria-hidden="true"></span>' : "";
+        const pos = Number(String(d).slice(-1));
+        const offset = archCurve[pos] || 0;
+        const shift = isLower ? -offset * 0.45 : offset * 0.45;
         const sel = set.has(String(d));
         const cls = `tooth-btn ${isLower ? "tooth-btn--lower" : "tooth-btn--upper"} ${sel ? "is-selected" : ""}`;
         const label = `<span class="tooth-num">${d}</span>`;
         const svg = renderToothSvg(d, isLower);
-        return `${sep}<button type="button" class="${cls}" data-tooth="${d}" ${interactive ? "" : "disabled"} aria-pressed="${sel}" title="Dente FDI ${d}">${isLower ? `${svg}${label}` : `${label}${svg}`}</button>`;
+        return `${sep}<button type="button" class="${cls}" style="--arch-y:${shift}px" data-tooth="${d}" ${interactive ? "" : "disabled"} aria-pressed="${sel}" title="Dente FDI ${d}">${isLower ? `${svg}${label}` : `${label}${svg}`}</button>`;
       })
       .join("")}</div>`;
-  return `<div class="odon-wrap"><div class="odon-arch-head"><span class="odon-label">Arcada superior (Q1 · Q2)</span><span class="odon-hint">D ← → E</span></div>${row(UPPER_TEETH, false)}<div class="odon-midline" aria-hidden="true"></div><div class="odon-arch-head"><span class="odon-label">Arcada inferior (Q4 · Q3)</span></div>${row(LOWER_TEETH, true)}</div>`;
+  return `<div class="odon-wrap">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <linearGradient id="toothEnamel" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="70%" stop-color="#f6f8fc"/>
+          <stop offset="100%" stop-color="#e7ecf4"/>
+        </linearGradient>
+        <linearGradient id="toothRootGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#e3dcd0"/>
+          <stop offset="100%" stop-color="#f3eee6"/>
+        </linearGradient>
+        <linearGradient id="toothGold" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f7e26b"/>
+          <stop offset="55%" stop-color="#e4c524"/>
+          <stop offset="100%" stop-color="#c49f0e"/>
+        </linearGradient>
+      </defs>
+    </svg>
+    <div class="odon-arch-head"><span class="odon-label">Arcada superior (Q1 · Q2)</span><span class="odon-hint">Direita ← · → Esquerda</span></div>
+    ${row(UPPER_TEETH, false)}
+    <div class="odon-midline" aria-hidden="true"></div>
+    ${row(LOWER_TEETH, true)}
+    <div class="odon-arch-head"><span class="odon-label">Arcada inferior (Q4 · Q3)</span></div>
+  </div>`;
 }
 
 // Barra de distribuição de estados dos trabalhos (pipeline)
