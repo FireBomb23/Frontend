@@ -223,6 +223,15 @@ if (togglePasswordButton) {
   });
 }
 
+// Preenchimento rápido das 3 contas de avaliação (sem modo local nem OMD)
+document.querySelectorAll("[data-fill-email]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    setAuthMode("email");
+    document.querySelector("#login-email").value = btn.dataset.fillEmail;
+    document.querySelector("#login-password").value = btn.dataset.fillPass;
+  });
+});
+
 // Submissão do formulário de login (email + palavra-passe) e recuperação (2 passos)
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
